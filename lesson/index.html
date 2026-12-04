@@ -11,7 +11,7 @@
   <script src="landscape.js" defer></script>
   <script src="metrics-sketch.js" defer></script>
   <script src="gwas.js" defer></script>
-  <script src="postglacial.js" defer></script>
+  <script src="ordination-analysis.js" defer></script>
   <script src="split-ordination.js" defer></script>
   <script src="breeding-gwas.js" defer></script>
   <script src="radiata-sequences.js" defer></script>
@@ -19,7 +19,7 @@
 <body>
   <header class="masthead">
     <div><strong>Population genetics lab</strong><span> / SNP practical</span></div>
-    <div class="draft">Five-chapter practical</div>
+    <div class="draft">Four-chapter practical</div>
   </header>
   <div class="layout">
     <aside class="sidebar">
@@ -41,10 +41,7 @@
           <a href="#breeding-gwas">1. GWAS · height and resistance</a>
           <a href="#radiata-blast">2. BLAST · identify a marker</a>
         </details>
-        <details><summary>5. Postglacial spruce simulation</summary>
-          <a href="#postglacial">Simulate and analyze spruce stands</a>
-          <a href="#submit">Export saved runs</a>
-        </details>
+        <a href="#submit">Export saved runs</a>
       </nav>
       <div class="progress-box">
         <strong>Practical tasks</strong>
@@ -616,7 +613,7 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
         <div class="lab breeding-lab">
           <h3>1. Choose a trait and generate the trial</h3>
           <div class="controls">
-            <label>Experiment<select id="breeding-trait"><option value="height">Height · many small effects</option><option value="resistance">Resistance score · two major genes</option></select></label>
+            <label>Experiment<select id="breeding-trait"><option value="height">Height · 48 small-effect QTL</option><option value="resistance">Resistance score · two major genes</option></select></label>
             <label>Total offspring<input id="breeding-offspring" type="number" min="96" max="2400" step="1" value="576" required><small>Distributed as evenly as possible across 48 families.</small></label>
             <label>Trial seed<input id="breeding-seed" type="number" min="0" max="4294967295" value="42" step="1"></label>
           </div>
@@ -624,7 +621,7 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
           <p id="breeding-trial-status" class="note" role="status"></p>
 
           <h3>2. Scan the genome</h3>
-          <p>Run the same marker test across all three chromosomes. Scan height and resistance with the same seed to compare how a trait influenced by many small effects looks next to a trait influenced by two major loci.</p>
+          <p>Run the same marker test across all three chromosomes. Scan height and resistance with the same seed. Height has 48 small-effect QTL, so a scan can return zero significant hits even though height is partly genetic. Resistance has two larger-effect QTL.</p>
           <div class="actions">
             <button type="button" class="primary" id="breeding-scan">Run genome-wide scan</button>
             <label class="inline-option"><input id="breeding-reveal" type="checkbox" disabled> Reveal simulated QTL</label>
@@ -675,85 +672,7 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
             <details id="blast-answer"><summary>Reveal the source record</summary><p id="blast-answer-description"></p><a id="blast-record" target="_blank" rel="noopener">Open source record at NCBI</a></details>
           </div>
         </div>
-        <footer><a href="#breeding-gwas">← Breeding GWAS</a><a class="button primary" href="#postglacial">Start the postglacial spruce lab →</a></footer>
-      </section>
-
-      <section id="postglacial" class="stage" hidden>
-        <p class="eyebrow">Chapter 5 · Simulated Norway spruce</p>
-        <h2>Postglacial spruce lab</h2>
-        <p>Start with identical allele frequencies across stands. Let drift, migration, mutation and local selection act over hundreds of generations. Then sample trees from the resulting stands and run the four analyses on your own dataset.</p>
-        <p class="note">The default 240 generations represent 12,000 years at 50 years per generation. These are adjustable teaching assumptions. Norway spruce recolonization involved multiple routes and varied substantially by region. The simulation starts the stands together. <a href="https://doi.org/10.1111/nph.18480">Postglacial spruce contact zone</a> · <a href="https://www.nature.com/articles/s41467-022-28976-4">Ancient DNA evidence</a></p>
-
-        <div class="lab post-lab">
-          <h3>1. Evolve the stands</h3>
-          <p class="note">The simulated landscape is cooler toward the north and at higher elevations. The eastern side has greater seasonal temperature swings, and the higher terrain receives more precipitation. Gene flow declines with distance. Three QTL respond to temperature and three respond to precipitation. Selection acts on standing variation, and mutation can add or restore alternate alleles.</p>
-          <form id="post-form">
-            <div class="controls">
-              <label>Stands<input name="populations" type="number" min="4" max="60" value="30" required></label>
-              <label>Effective diploid size per stand<input name="n" type="number" min="20" max="1000" value="160" required></label>
-              <label>Trees sampled per stand<input name="sample" type="number" min="5" max="40" value="25" required></label>
-              <label>SNPs<input name="loci" type="number" min="30" max="600" value="240" required></label>
-              <label>Historical generations<input name="generations" type="number" min="0" max="500" value="240" required></label>
-              <label>Years per generation<input name="years" type="number" min="1" max="150" value="50" required></label>
-              <label>Maximum selection coefficient<input name="selection" type="number" min="0" max="0.5" step="any" value="0.025" required></label>
-              <label>Mutation per copy per generation<input name="mutation" type="number" min="0" max="0.1" step="any" value="7e-9" required></label>
-              <label>Maximum migration fraction<input name="migration" type="number" min="0" max="1" step="any" value="0.015" required></label>
-              <label>Seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
-            </div>
-            <div class="actions"><button type="submit" class="primary">Run historical simulation</button><button type="button" id="post-abort" hidden>Abort run</button></div>
-          </form>
-          <div class="controls">
-            <label>Map layer<select id="post-layer"></select></label>
-            <label>Inspect a stand<select id="post-map-stand"></select></label>
-          </div>
-          <div class="actions"><button type="button" id="post-reroll">Reroll landscape and stands</button></div>
-          <canvas id="post-map" role="img" aria-label="Simulated landscape raster and stand locations"></canvas>
-          <p class="note" id="post-map-key"></p>
-          <h4>Climate PCA of the stands</h4>
-          <p>Each numbered point is a stand. PCA uses the six standardized BIO variables. Switch between raster layers to see why some variables are correlated. The maps and climate PCA preview the current seed. Run the simulation again after rerolling to apply the new landscape to the genetic analyses.</p>
-          <canvas id="post-climate-pca" role="img" aria-label="Principal components of simulated stand climates"></canvas>
-          <p class="note">The region spans 800 × 560 km. These synthetic layers use <a href="https://www.worldclim.org/data/bioclim.html">WorldClim-style summaries</a> of simulated monthly temperatures and precipitation. The genetic experiment uses growing-season temperature and precipitation for selection and offset.</p><progress id="post-progress" aria-label="Historical simulation progress" max="100" value="0" hidden></progress>
-          <p id="post-status" role="status"></p>
-        </div>
-
-        <div class="lab post-lab">
-          <h3>2. Analyze your sample</h3>
-          <p class="note">Each PCA or DAPC point is a sampled tree. DAPC uses stand labels, chooses the PC count by cross-validation, then fits and plots all sampled trees. Each RDA point is a stand. Its response is the set of allele frequencies in that stand, and its predictors are the stand’s temperature and precipitation. The climate SNP scan tests whether allele frequencies covary with temperature or precipitation across stands. Each stand contributes one observation. Nearby stands can share ancestry, so treat hits as exploratory associations.</p>
-          <div class="controls">
-            <label>Highlight a stand<select id="post-analysis-stand"><option value="">All stands</option></select></label>
-            <label>Climate SNP scan predictor<select id="post-climate-predictor"><option value="temperature">Growing-season temperature</option><option value="precipitation">Growing-season precipitation</option></select></label>
-            <label>RDA marker set<select id="post-rda-markers"><option value="all">All simulated SNPs</option><option value="qtl">Known simulated QTL only</option></select></label>
-          </div>
-          <div class="actions" aria-label="Run an analysis">
-            <button type="button" data-post-analysis="pca" disabled>Run PCA</button><button type="button" data-post-analysis="dapc" disabled>Optimize and run DAPC</button>
-            <button type="button" data-post-analysis="rda" disabled>Run RDA</button><button type="button" data-post-analysis="climate" disabled>Scan climate SNPs</button>
-          </div>
-          <p id="post-analysis-status" role="status"></p>
-          <canvas id="post-plot" role="img" aria-label="Results from the selected spruce analysis" hidden></canvas>
-          <p id="post-point-reading" class="note"></p>
-          <div id="post-analysis-table" class="table-wrap"></div>
-        </div>
-
-        <div class="lab post-lab">
-          <h3>3. Change the climate and calculate offset</h3>
-          <p>Climate offset is the distance between present and future temperature and precipitation after each variable is scaled by its standard deviation among present-day stands. Genomic offset is the root-mean-square change in allele frequencies fitted by the climate RDA. For a fitted shift of 0.02 at every locus, the genomic offset is 0.02, or two allele-frequency percentage points.</p>
-          <p>The scenario ramps warming and drying linearly over the chosen horizon. A north–south difference in warming lets you compare stands. The genomic offset describes how far the fitted frequencies move under the scenario. It uses present-day associations that may combine climate and population history. <a href="https://doi.org/10.1093/molbev/msad140">Gain et al. (2023)</a></p>
-          <form id="post-future-form">
-            <div class="controls">
-              <label>Horizon (years)<input name="years" type="number" min="1" max="500" value="80" required></label>
-              <label>Southern warming (°C)<input name="warm" type="number" min="0" max="15" step="any" value="2" required></label>
-              <label>Additional northern warming (°C)<input name="north" type="number" min="0" max="10" step="any" value="1" required></label>
-              <label>Growing-season precipitation loss (mm)<input name="dry" type="number" min="0" max="200" step="any" value="70" required></label>
-              <label>Markers for genomic offset<select name="markers"><option value="all">All simulated SNPs</option><option value="qtl">Known simulated QTL</option></select></label>
-            </div>
-            <div class="actions"><button type="submit" class="primary" id="post-project" disabled>Project climate and offsets</button></div>
-          </form>
-          <p id="post-future-status" role="status"></p>
-          <canvas id="post-offset-plot" role="img" aria-label="Climate and genomic offsets through time for the selected stand" hidden></canvas>
-          <label id="post-offset-choice" hidden>Stand to trace<select id="post-offset-stand"></select></label>
-          <div class="table-wrap" id="post-offset-table"></div>
-        </div>
-        <footer><a href="#radiata-blast">← Radiata pine BLAST</a><a class="button primary" href="#submit">Export saved runs →</a></footer>
+        <footer><a href="#breeding-gwas">← Breeding GWAS</a><a class="button primary" href="#submit">Export saved runs →</a></footer>
       </section>
 
       <section id="submit" class="stage" hidden>
@@ -767,7 +686,7 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
           <button class="primary" id="download" type="button">Download worksheet CSV</button>
           <span id="export-status" role="status"></span>
         </div>
-        <footer><a href="#postglacial">← Postglacial spruce lab</a></footer>
+        <footer><a href="#radiata-blast">← Radiata pine BLAST</a></footer>
       </section>
       <noscript><p>Enable JavaScript to run the simulation and export saved runs.</p></noscript>
     </main>

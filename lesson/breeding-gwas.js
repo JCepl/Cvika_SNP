@@ -22,9 +22,9 @@ function makeBreedingTrial(seed, totalOffspring = 576) {
     const markers = Array.from({ length: markerCount }, (_, i) => ({
       chromosome, position: (i + 0.5) * 100 / markerCount, marker: (chromosome - 1) * markerCount + i
     }));
-    const qtls = [17, 47, 77].map((position, i) => ({
-      chromosome, position, height: 1.8 * breedingNormal(random),
-      resistance: i === 1 && chromosome !== 3 ? (chromosome === 1 ? 15 : -12) : 0
+    const qtls = [4, 10, 16, 22, 28, 34, 40, 47, 54, 60, 66, 72, 78, 84, 90, 96].map((position) => ({
+      chromosome, position, height: Math.max(-0.65, Math.min(0.65, 0.30 * breedingNormal(random))),
+      resistance: position === 47 && chromosome !== 3 ? (chromosome === 1 ? 15 : -12) : 0
     }));
     for (const marker of markers) {
       marker.tag = qtls.findIndex((qtl) => Math.abs(qtl.position - marker.position) < tagWindow);
@@ -210,7 +210,9 @@ function scanBreedingTrial() {
   $("#breeding-results").hidden = false;
   const significant = results.filter(({ p }) => p < cutoff).length;
   $("#breeding-scan-status").textContent = results.length + " markers tested · " + significant +
-    " pass the Bonferroni threshold. Nearby SNPs can tag the same QTL.";
+    " pass the Bonferroni threshold. " + (significant === 0
+      ? "No marker cleared this threshold. Small genetic effects can still be present."
+      : "Nearby SNPs can tag the same QTL.");
   drawBreedingScan();
   drawBreedingMarker();
 }
@@ -242,7 +244,8 @@ function drawBreedingScan() {
   ctx.setLineDash([]);
   if (reveal) for (const { chromosome, position } of qtls) {
     ctx.strokeStyle = "#af6b24";
-    ctx.beginPath(); ctx.moveTo(x(chromosome, position), top); ctx.lineTo(x(chromosome, position), bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x(chromosome, position), trait === "height" ? bottom - 15 : top);
+    ctx.lineTo(x(chromosome, position), bottom); ctx.stroke();
   }
   breedingPoints = results.map((marker) => ({ marker, x: x(marker.chromosome, marker.position), y: y(score(marker.p)) }));
   ctx.globalAlpha = 0.75;
@@ -261,10 +264,12 @@ function drawBreedingScan() {
   $("#breeding-hits").innerHTML = associationCards(results, breedingUnit() + " per allele", new Set(), cutoff);
   const truth = $("#breeding-truth");
   truth.hidden = !reveal;
-  truth.textContent = "Vertical orange lines mark the simulated QTL. " +
-    qtls.map((qtl) => "Chr " + qtl.chromosome + " at " + qtl.position + " cM (" +
-      qtl[trait].toFixed(1) + " " + breedingUnit() + " per allele)").join(" · ") +
-    ". The measured SNPs flank these sites.";
+  truth.textContent = trait === "height"
+    ? "Orange ticks show the " + qtls.length + " planted height QTL. Each allele changes height by at most 0.65 cm in either direction."
+    : "Vertical orange lines mark the resistance QTL. " +
+      qtls.map((qtl) => "Chr " + qtl.chromosome + " at " + qtl.position + " cM (" +
+        qtl.resistance.toFixed(1) + " points per allele)").join(" · ") +
+      ". The measured SNPs flank these sites.";
 }
 
 $("#breeding-generate").addEventListener("click", generateBreedingTrial);

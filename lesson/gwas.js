@@ -96,21 +96,6 @@ function sampleGenotypes(run, locus, perStand) {
   return dosage;
 }
 
-function scanClimateSnps(run, predictor) {
-  const { n, populations, loci, landscape } = run.settings;
-  const climate = Float64Array.from(landscape.stands, (stand) => stand[predictor]);
-  const groups = new Uint16Array(populations);
-  const markers = [];
-  for (let locus = 0; locus < loci; locus += 1) {
-    const frequencies = Float64Array.from(run.counts, (counts) => counts[locus] / (2 * n));
-    const fit = prepareAssociation(frequencies, groups, 1)(climate);
-    if (!fit) continue;
-    const frequency = frequencies.reduce((sum, p) => sum + p, 0) / populations;
-    markers.push({ effect: 100 * fit.effect, p: fit.p, locus, maf: Math.min(frequency, 1 - frequency) });
-  }
-  return markers;
-}
-
 function associationCards(markers, unit, planted, cutoff) {
   if (!markers.length) return "<p>No markers could be tested in this model.</p>";
   const best = [...markers].sort((a, b) => a.p - b.p).slice(0, 8);

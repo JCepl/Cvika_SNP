@@ -51,14 +51,14 @@ function makeSplitGuess(run, checkpoint) {
     }
   });
   const trainingPerPopulation = perPopulation - perHoldout;
-  const fit = postPca(training, 8);
+  const fit = fitPca(training, 8);
   if (!fit.axes.length) return null;
-  const scores = tunePostDapc(training, groups, trainingPerPopulation, populations);
+  const scores = tuneDapc(training, groups, trainingPerPopulation, populations);
   const best = scores.reduce((choice, current) =>
     !choice || current.accuracy > choice.accuracy ? current : choice, null);
   const retained = Math.min(best?.count ?? 1, fit.axes.length);
   const project = (row) => fit.project(row).slice(0, retained);
-  const lda = postDiscriminant(training.map(project), groups, populations);
+  const lda = fitDiscriminant(training.map(project), groups, populations);
   let points = training.map((row) => lda.project(project(row)));
   if (!points[0].length) return null;
   const oneAxis = points[0].length === 1;

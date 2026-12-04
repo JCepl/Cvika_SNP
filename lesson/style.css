@@ -178,22 +178,15 @@ input[type="range"] { accent-color: var(--accent); padding-inline: 0; }
 
 .sidebar nav details > summary { cursor: pointer; font-weight: 700; padding: .5rem .3rem; }
 .sidebar nav details > a { margin-inline-start: .55rem; padding-block: .4rem; }
-.post-lab { padding: .85rem 1rem; margin-block: 1rem; }
-.post-lab h3 { margin: 0 0 .45rem; }
-.post-lab form { padding: 0; }
-.post-lab canvas { height: 310px; }
-.post-lab caption { text-align: left; font-weight: 650; }
-#post-map { height: 310px; }
 
 .pair-distance-results { padding: 1rem; border-top: 1px solid var(--line); }
 .pair-distance-results .table-wrap { margin-top: .75rem; }
 
-#simulation > .controls > label, #post-form .controls > label {
+#simulation > .controls > label {
   display: grid;
   grid-template-rows: 1fr auto;
 }
 .spruce-study-figure img { width: 100%; }
-#post-climate-pca { height: 330px; }
 
 .metric-example table { margin: .65rem 0 1rem; }
 .metric-example caption { text-align: left; font-weight: 700; }

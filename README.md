@@ -54,7 +54,7 @@ Change one setting at a time, then repeat with a few seeds.
 
 ## Interactive classroom lesson
 
-Open [the SNP practical](https://jcepl.github.io/Cvika_SNP/lesson/) in a browser. The lesson includes population divergence and migration, PCA and DAPC, the Czech spruce study, breeding-trial GWAS and a radiata pine BLAST exercise, and a postglacial spruce simulation.
+Open [the SNP practical](https://jcepl.github.io/Cvika_SNP/lesson/) in a browser. The lesson includes population divergence and migration, PCA and DAPC, the Czech spruce study, breeding-trial GWAS, and a radiata pine BLAST exercise.
 
 To run it locally, keep the whole `lesson/` folder together and open [lesson/index.html](lesson/index.html). The BLAST step uses NCBI and needs an internet connection. Practical task ticks and saved simulation runs are stored in the current browser. Saved runs can be exported as CSV.
 

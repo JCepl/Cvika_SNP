@@ -728,7 +728,7 @@ function setIrisPca(model) {
 }
 
 irisFit.addEventListener("click", () => {
-  const model = postPca(irisStandardized, 3);
+  const model = fitPca(irisStandardized, 3);
   const [a, b, c] = model.axes;
   // A camera rotation needs a right-handed basis. Flipping PC3 preserves the PCA.
   const determinant = a[0] * (b[1] * c[2] - b[2] * c[1]) -
@@ -761,7 +761,7 @@ irisFit.addEventListener("click", () => {
   }
   requestAnimationFrame(frame);
 });
-irisFitFour.addEventListener("click", () => setIrisPca(postPca(irisStandardizedFour, 4)));
+irisFitFour.addEventListener("click", () => setIrisPca(fitPca(irisStandardizedFour, 4)));
 $("#iris-raw").addEventListener("click", () => setIrisPca(null));
 irisAngles.addEventListener("input", drawIris);
 irisCanvas.addEventListener("pointerdown", (event) => {
@@ -835,9 +835,9 @@ $("#iris-dapc-run").addEventListener("click", () => {
   const test = bySpecies.flatMap((rows) => rows.filter((_, i) => i % 4 === 0));
   const trainingRows = training.map((i) => measurements[i]);
   const scale = standardizeUsing(trainingRows);
-  const pca = postPca(trainingRows.map(scale), 2);
+  const pca = fitPca(trainingRows.map(scale), 2);
   const project = (i) => pca.project(scale(measurements[i]));
-  const model = postDiscriminant(training.map(project), training.map((i) => labels.indexOf(groups[i])), labels.length);
+  const model = fitDiscriminant(training.map(project), training.map((i) => labels.indexOf(groups[i])), labels.length);
   const confusion = labels.map(() => labels.map(() => 0));
   for (const i of test) confusion[labels.indexOf(groups[i])][model.classify(project(i))] += 1;
   irisDapcResult = { best: 2, labels, confusion, n_test: test.length,

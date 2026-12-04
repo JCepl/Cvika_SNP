@@ -144,13 +144,10 @@ function* simulate({ n, loci, generations, mutation, migration, seed, population
     source !== dest && rate > 0 ? [[source, rate]] : []));
   const local = incoming?.map((sources) => 1 - sources.reduce((sum, [, rate]) => sum + rate, 0));
   const qtls = landscape?.qtls ?? teachingQtl(loci);
-  const splitAt = landscape?.qtls?.some((qtl) => qtl.precipitation !== undefined) ? 80 : 1000;
   const effects = new Map();
   if (landscape?.selection > 0) {
     for (const qtl of qtls) effects.set(qtl.locus,
-      landscape.stands.map((stand) => qtl.precipitation === undefined
-        ? standQtlEffect(qtl, stand, landscape)
-        : landscape.selection * Math.max(-1, 1 - Math.abs(stand.precipitation - qtl.precipitation) / 80)));
+      landscape.stands.map((stand) => standQtlEffect(qtl, stand, landscape)));
   }
   const rows = [];
   // Keep every locus. For very large runs, subsample generations for the line plot.
@@ -204,7 +201,7 @@ function* simulate({ n, loci, generations, mutation, migration, seed, population
           gameteFrequency = (1 - migration) * own + migration * (totalFrequency - own) / (populations - 1);
         }
         const selected = localEffects ? viabilityFrequency(gameteFrequency, localEffects[dest]) : gameteFrequency;
-        const sampled = binomial(copies, selected, drift, splitAt);
+        const sampled = binomial(copies, selected, drift);
         const gains = binomial(copies - sampled, mutation, flips);
         const losses = binomial(sampled, mutation, flips);
         mutations += gains + losses;
