@@ -564,20 +564,26 @@ function standardizeUsing(training) {
 
 const irisMeasurements = ordinationExamples.iris.measurements.map((row) => row.slice(0, 3));
 const irisStandardized = irisMeasurements.map(standardizeUsing(irisMeasurements));
+const irisAllMeasurements = ordinationExamples.iris.measurements;
+const irisStandardizedFour = irisAllMeasurements.map(standardizeUsing(irisAllMeasurements));
 let irisPca = null;
 let irisAnimation = null;
 const irisExtent = Math.max(...irisStandardized.map((row) => Math.hypot(...row)));
+const irisExtentFour = Math.max(...irisStandardizedFour.map((row) => Math.hypot(...row)));
 
 function drawIris() {
   const { groups } = ordinationExamples.iris;
-  const features = ordinationExamples.iris.features.slice(0, 3);
+  const dimensions = irisPca?.axes.length ?? 3;
+  const features = ordinationExamples.iris.features.slice(0, dimensions);
+  const standardized = dimensions === 4 ? irisStandardizedFour : irisStandardized;
+  const extent = dimensions === 4 ? irisExtentFour : irisExtent;
   const [a, b] = irisAxes;
   const rotating = !irisPca;
   const [yaw, pitch, roll] = irisAnimation || irisViewAngles();
   const axisLabels = rotating ? ["View X", "View Y"] : [a, b].map((i) =>
     "PC" + (i + 1) + " (" + (irisPca.variance[i] * 100).toFixed(1) + "%)");
   const project = (row) => rotating ? rotateView(row, yaw, pitch, roll).slice(0, 2) : [row[a], row[b]];
-  const points = irisStandardized.map((row) => project(irisPca ? irisPca.project(row) : row));
+  const points = standardized.map((row) => project(irisPca ? irisPca.project(row) : row));
   const vectors = features.map((label, j) => {
     const coordinates = irisPca ? irisPca.axes.map((axis) => axis[j]) : features.map((_, k) => Number(j === k));
     return { label, point: project(coordinates.map((value) => value * 1.8)) };
@@ -593,7 +599,7 @@ function drawIris() {
     labels = centers.map((_, i) => "Cluster " + (i + 1));
     pointGroups = clusters.assignment.map((i) => labels[i]);
   }
-  drawScatter(irisCanvas, points, pointGroups, labels, ...axisLabels, { centers, vectors, equalScale: true, extent: [[irisExtent, irisExtent]] });
+  drawScatter(irisCanvas, points, pointGroups, labels, ...axisLabels, { centers, vectors, equalScale: true, extent: [[extent, extent]] });
   irisCanvas.setAttribute("aria-label", "Iris scores on " + axisLabels.join(" and "));
   $("#iris-mode-note").textContent = mode === "clusters"
     ? "K-means groups the reference points by distance on the two displayed axes. Squares mark the cluster centers. The algorithm has no species labels."
@@ -604,11 +610,13 @@ function drawIris() {
     : " Arrows show the original standardized measurement axes.";
   $("#iris-loadings").hidden = !irisPca;
   if (irisPca) {
-    $("#iris-loadings").innerHTML = "<table><caption>Measurement loadings</caption>" +
-      "<thead><tr><th>Measurement</th><th>PC1</th><th>PC2</th><th>PC3</th></tr></thead><tbody>" +
+    $("#iris-loadings").innerHTML = "<table><caption>Loadings for " + dimensions + " standardized measurements</caption>" +
+      "<thead><tr><th>Measurement</th>" + irisPca.axes.map((_, i) => "<th>PC" + (i + 1) + "</th>").join("") +
+      "</tr></thead><tbody>" +
       features.map((name, j) => '<tr><th scope="row">' + name + "</th>" +
         irisPca.axes.map((axis) => "<td>" + axis[j].toFixed(3) + "</td>").join("") + "</tr>").join("") +
-      "</tbody></table>";
+      '</tbody><tfoot><tr><th scope="row">Variance explained</th>' +
+      irisPca.variance.map((value) => "<td>" + (100 * value).toFixed(1) + "%</td>").join("") + "</tr></tfoot></table>";
   }
 }
 
@@ -696,6 +704,7 @@ const irisAngles = $("#iris-angle-controls");
 const irisYaw = $("#iris-y");
 const irisPitch = $("#iris-x");
 const irisFit = $("#iris-fit");
+const irisFitFour = $("#iris-fit-four");
 let irisDrag = null;
 
 function irisViewAngles() {
@@ -706,7 +715,13 @@ function setIrisPca(model) {
   irisPca = model;
   $("#iris-pc-controls").hidden = $("#iris-raw").hidden = !model;
   irisFit.hidden = Boolean(model);
-  irisFit.disabled = false;
+  irisFitFour.hidden = model?.axes.length === 4;
+  irisFit.disabled = irisFitFour.disabled = false;
+  irisAxes = [0, 1];
+  for (const button of all("[data-iris-pcs]")) {
+    button.hidden = button.dataset.irisPcs.includes("3") && model?.axes.length !== 4;
+    button.setAttribute("aria-pressed", String(button.dataset.irisPcs === "0,1"));
+  }
   irisAngles.hidden = Boolean(model);
   irisCanvas.classList.toggle("rotatable", !model);
   drawIris();
@@ -723,7 +738,7 @@ irisFit.addEventListener("click", () => {
   const target = [Math.asin(Math.max(-1, Math.min(1, a[2]))),
     Math.atan2(-b[2], c[2]), Math.atan2(-a[1], a[0])];
   const changes = target.map((value, i) => Math.atan2(Math.sin(value - start[i]), Math.cos(value - start[i])));
-  irisFit.disabled = true;
+  irisFit.disabled = irisFitFour.disabled = true;
   irisAngles.hidden = true;
   irisCanvas.classList.remove("rotatable");
   document.querySelector('[data-iris-pcs="0,1"]').click();
@@ -746,6 +761,7 @@ irisFit.addEventListener("click", () => {
   }
   requestAnimationFrame(frame);
 });
+irisFitFour.addEventListener("click", () => setIrisPca(postPca(irisStandardizedFour, 4)));
 $("#iris-raw").addEventListener("click", () => setIrisPca(null));
 irisAngles.addEventListener("input", drawIris);
 irisCanvas.addEventListener("pointerdown", (event) => {
@@ -774,22 +790,17 @@ for (const button of all("[data-iris-pcs]")) {
 
 function renderDapcExample(example, target) {
   const pct = (value) => value.toFixed(1) + "%";
-  const showAScore = example.aBest !== undefined;
-  const validationRows = example.candidates.map(({ pcs, accuracy, aScore }) =>
-    '<tr' + (pcs === example.best ? ' class="model-selected"' : "") + '><th scope="row">' +
-    pcs + "</th><td>" + pct(accuracy) + "</td>" + (showAScore ? "<td>" + aScore.toFixed(1) + "</td>" : "") + "</tr>").join("");
+  const validation = example.candidates ? '<p>Choose the PC count using five-fold cross-validation on ' +
+    example.n_train + ' training individuals.</p><div class="table-wrap"><table><caption>Training cross-validation</caption>' +
+    "<thead><tr><th>PCs retained</th><th>Validation accuracy</th></tr></thead><tbody>" +
+    example.candidates.map(({ pcs, accuracy }) => '<tr' +
+      (pcs === example.best ? ' class="model-selected"' : "") + '><th scope="row">' +
+      pcs + "</th><td>" + pct(accuracy) + "</td></tr>").join("") + "</tbody></table></div>" : "";
   const confusionColumns = example.labels.map((label) => "<th scope='col'>" + label + "</th>").join("");
   const confusionRows = example.confusion.map((row, i) => '<tr><th scope="row">' + example.labels[i] +
     "</th>" + row.map((count) => "<td>" + count + "</td>").join("") + "</tr>").join("");
-  target.innerHTML =
-    "<p>Choose the PC count using five-fold cross-validation on " + example.n_train + " training individuals.</p>" +
-    '<div class="table-wrap"><table><caption>Training cross-validation</caption>' +
-    "<thead><tr><th>PCs retained</th><th>Validation accuracy</th>" +
-    (showAScore ? "<th>A-score (percentage points)</th>" : "") + "</tr></thead>" +
-    "<tbody>" + validationRows + "</tbody></table></div>" +
-    (showAScore ? "<p>The highest A-score occurs at <strong>" + example.aBest +
-      " PCs</strong>. It subtracts the mean fitted accuracy over 20 label shuffles from fitted accuracy with the real labels. The held-out test below uses the cross-validation choice.</p>" : "") +
-    "<p><strong>" + example.best + " PCs selected.</strong> Accuracy on " + example.n_test +
+  target.innerHTML = validation +
+    "<p><strong>" + example.best + " PCs retained.</strong> Accuracy on " + example.n_test +
     " held-out individuals was <strong>" + pct(example.test_accuracy) + "</strong>.</p>" +
     '<div class="table-wrap"><table><caption>Held-out confusion matrix</caption><thead><tr>' +
     '<th scope="col">Observed ↓ / Predicted →</th>' + confusionColumns + "</tr></thead><tbody>" +
@@ -816,59 +827,22 @@ function drawOrdinationDemos() {
 window.addEventListener("hashchange", drawOrdinationDemos);
 window.addEventListener("resize", drawOrdinationDemos);
 let irisDapcResult;
-$("#iris-dapc-optimize").addEventListener("click", () => {
+$("#iris-dapc-run").addEventListener("click", () => {
   const { measurements, groups } = ordinationExamples.iris;
   const labels = [...new Set(groups)];
   const bySpecies = labels.map((label) => groups.flatMap((group, i) => group === label ? [i] : []));
+  const training = bySpecies.flatMap((rows) => rows.filter((_, i) => i % 4 !== 0));
   const test = bySpecies.flatMap((rows) => rows.filter((_, i) => i % 4 === 0));
-  const folds = Array.from({ length: 5 }, (_, fold) => bySpecies.flatMap((rows) =>
-    rows.filter((_, i) => i % 4 !== 0).filter((_, i) => i % 5 === fold)));
-  const training = folds.flat();
-  function fit(indices, pcs) {
-    const rows = indices.map((i) => measurements[i]);
-    const scale = standardizeUsing(rows);
-    const pca = postPca(rows.map(scale), pcs);
-    const project = (i) => pca.project(scale(measurements[i]));
-    const model = postDiscriminant(indices.map(project), indices.map((i) => labels.indexOf(groups[i])), labels.length);
-    return { predict: (i) => model.classify(project(i)), scores: (i) => model.project(project(i)) };
-  }
-  const scaleFull = standardizeUsing(training.map((i) => measurements[i]));
-  const scaledFull = training.map((i) => scaleFull(measurements[i]));
-  const pcaFull = postPca(scaledFull, 4);
-  const fullScores = scaledFull.map(pcaFull.project);
-  const realLabels = training.map((i) => labels.indexOf(groups[i]));
-  const random = seededRandom(42);
-  const shuffledLabels = Array.from({ length: 20 }, () => {
-    const shuffled = realLabels.slice();
-    for (let i = shuffled.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-  });
-  const candidates = [1, 2, 3, 4].map((pcs) => {
-    let correct = 0;
-    for (const [fold, validation] of folds.entries()) {
-      const model = fit(folds.filter((_, i) => i !== fold).flat(), pcs);
-      correct += validation.filter((i) => labels[model.predict(i)] === groups[i]).length;
-    }
-    const scores = fullScores.map((row) => row.slice(0, pcs));
-    const fittedAccuracy = (assignments) => {
-      const model = postDiscriminant(scores, assignments, labels.length);
-      return 100 * scores.filter((row, i) => model.classify(row) === assignments[i]).length / scores.length;
-    };
-    const chance = shuffledLabels.reduce((sum, assignment) =>
-      sum + fittedAccuracy(assignment), 0) / shuffledLabels.length;
-    return { pcs, accuracy: 100 * correct / training.length, aScore: fittedAccuracy(realLabels) - chance };
-  });
-  const best = candidates.reduce((choice, current) => current.accuracy > choice.accuracy ? current : choice).pcs;
-  const final = fit(training, best);
+  const trainingRows = training.map((i) => measurements[i]);
+  const scale = standardizeUsing(trainingRows);
+  const pca = postPca(trainingRows.map(scale), 2);
+  const project = (i) => pca.project(scale(measurements[i]));
+  const model = postDiscriminant(training.map(project), training.map((i) => labels.indexOf(groups[i])), labels.length);
   const confusion = labels.map(() => labels.map(() => 0));
-  for (const i of test) confusion[labels.indexOf(groups[i])][final.predict(i)] += 1;
-  const aBest = candidates.reduce((choice, current) => current.aScore > choice.aScore ? current : choice).pcs;
-  irisDapcResult = { candidates, best, aBest, labels, confusion, n_train: training.length, n_test: test.length,
+  for (const i of test) confusion[labels.indexOf(groups[i])][model.classify(project(i))] += 1;
+  irisDapcResult = { best: 2, labels, confusion, n_test: test.length,
     test_accuracy: 100 * confusion.reduce((sum, row, i) => sum + row[i], 0) / test.length,
-    observed: test.map((i) => groups[i]), scores: test.map(final.scores) };
+    observed: test.map((i) => groups[i]), scores: test.map((i) => model.project(project(i))) };
   renderDapcExample(irisDapcResult, $("#dapc-validation"));
 });
 renderDapcExample(ordinationExamples.spruceDapc, $("#spruce-dapc-validation"));

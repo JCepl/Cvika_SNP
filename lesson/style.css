@@ -267,3 +267,12 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 .snp-chip-dark span { background: radial-gradient(circle at center, #41574e 0 20%, #284236 25%); }
 #split-experiment-map, #split-metric-plot { height: 245px; }
 #split-experiment-map { cursor: crosshair; touch-action: none; }
+
+.breeding-chromosome { margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .55rem; background: #f5f8f3; }
+.breeding-chromosome-track { position: relative; height: .85rem; margin: .45rem .45rem .85rem; border-radius: 1rem; background: #d7e3d9; }
+.breeding-chromosome-track span { position: absolute; top: 50%; width: .56rem; height: .56rem; border-radius: 50%; transform: translate(-50%, -50%); background: #62706b; }
+.breeding-chromosome-track .linked-snp { width: .82rem; height: .82rem; background: #146956; }
+.breeding-chromosome-track .illustrated-qtl { width: .98rem; height: .98rem; border-radius: .14rem; transform: translate(-50%, -50%) rotate(45deg); background: #a26b20; }
+.breeding-chromosome-key { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: .84rem; font-weight: 650; }
+.breeding-chromosome-key span:first-child { color: #825308; }
+.breeding-chromosome-key span:nth-child(2) { color: #146956; }

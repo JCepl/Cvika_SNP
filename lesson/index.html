@@ -364,14 +364,17 @@
             <figcaption><strong><i>Iris virginica</i></strong><br>It generally has the longest petals in the dataset. <a href="https://commons.wikimedia.org/wiki/File:Iris_virginica_-_Blue_Flag_Iris.jpg">Fritzflohrreynolds</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · resized</figcaption>
           </figure>
         </div>
-        <p>Drag the point cloud to rotate three standardized flower measurements. The sliders offer the same controls. The arrows show the original measurement axes. Click Run PCA to watch your view turn toward the axes that capture the most variation in these same 120 flowers. In the fitted view, each arrow shows how an original measurement loads onto the displayed axes. The LDA exercise subsequently uses all four measurements.</p>
+        <p>Drag the point cloud to rotate three standardized flower measurements. The sliders offer the same controls. The arrows show the original measurement axes. Run PCA with three measurements to watch the cloud turn toward the axes of greatest variation. Then add petal width by running PCA with all four measurements on the same 120 flowers. The fitted view shows loading arrows for the displayed axes and the table gives loadings for every component.</p>
         <div class="lab iris-demo">
           <canvas class="rotatable" id="iris-pca" role="img" aria-label="Iris principal component scores by species"></canvas>
-          <div class="chart-toolbar"><button type="button" class="primary" id="iris-fit">Run PCA</button><button type="button" id="iris-raw" hidden>Back to measurements</button></div>
+          <div class="chart-toolbar"><button type="button" class="primary" id="iris-fit">Run PCA · 3 measurements</button><button type="button" id="iris-fit-four">Run PCA · 4 measurements</button><button type="button" id="iris-raw" hidden>Back to measurements</button></div>
           <div class="chart-toolbar" id="iris-pc-controls" aria-label="Iris principal axes" hidden>
             <button type="button" data-iris-pcs="0,1" aria-pressed="true">PC1 vs PC2</button>
             <button type="button" data-iris-pcs="1,2" aria-pressed="false">PC2 vs PC3</button>
             <button type="button" data-iris-pcs="0,2" aria-pressed="false">PC1 vs PC3</button>
+            <button type="button" data-iris-pcs="0,3" aria-pressed="false" hidden>PC1 vs PC4</button>
+            <button type="button" data-iris-pcs="1,3" aria-pressed="false" hidden>PC2 vs PC4</button>
+            <button type="button" data-iris-pcs="2,3" aria-pressed="false" hidden>PC3 vs PC4</button>
           </div>
           <div class="iris-controls">
             <label>Color the reference flowers by
@@ -428,17 +431,12 @@
         </div>
         <h3>DAPC separates groups you already know</h3>
         <p>The Iris LDA used four flower measurements directly. In a SNP study, there can be more loci than individuals, so LDA on the original variables can be underdetermined. DAPC first runs PCA, then fits the same kind of discriminant analysis to a smaller set of PC scores and known groups. Its discriminant axes favor separation <em>between</em> group centers relative to spread <em>within</em> groups. Two groups allow one discriminant axis. Three groups allow up to two, if enough PCs are retained.</p>
-        <ol class="method-steps">
-          <li><strong>Set the test set aside.</strong> Split off individuals from each group. To predict new sites, split by site.</li>
-          <li><strong>Tune the number of PCs inside training.</strong> For each candidate, refit preprocessing, PCA loadings, and the discriminant model inside each training fold. Project the validation fold using that fit. Compare validation accuracy across the folds. A tie favors the smaller model in these examples.</li>
-          <li><strong>Fit once more and evaluate once.</strong> Refit with the chosen PC count on all training individuals. Use that model to project and classify the untouched test individuals. Report test accuracy and the confusion matrix.</li>
-        </ol>
-        <p>The PCA loadings are learned from the training measurements. The discriminant coefficients are learned from their PC scores and labels. The tuning decision is how many PCs to retain. Too few can lose information that distinguishes species. Too many can fit noise in the training flowers. Choose the highest validation accuracy, favoring fewer PCs in a tie, and check the choice against the held-out flowers only at the end.</p>
+        <p>Run a fixed example with two PCs. The model learns the standardization, PCA loadings and discriminant axes from 90 training flowers, then uses those same steps to classify 30 held-out flowers. Compare its confusion matrix with what you saw in the LDA exercise.</p>
         <div class="lab dapc-example">
-          <div class="chart-toolbar"><button type="button" class="primary" id="iris-dapc-optimize">Optimize the number of PCs</button></div>
+          <div class="chart-toolbar"><button type="button" class="primary" id="iris-dapc-run">Run DAPC · 2 PCs</button></div>
           <div id="dapc-validation" role="status"></div>
         </div>
-        <p class="note">The Iris example fits PCA within each training fold. <a href="https://link.springer.com/article/10.1186/1471-2156-11-94">Jombart et al. (2010)</a></p>
+        <p class="note">The PCA step of DAPC uses all four standardized measurements. <a href="https://link.springer.com/article/10.1186/1471-2156-11-94">Jombart et al. (2010)</a></p>
 
         <footer><a href="#iris">← Iris PCA</a><a class="button primary" href="#split-ordination">Try PCA and DAPC on your simulated populations →</a></footer>
       </section>
@@ -628,51 +626,45 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
       <section id="breeding-gwas" class="stage" hidden>
         <p class="eyebrow">Chapter 4 · Simulated breeding trial</p>
         <h2>Find markers linked to height and resistance</h2>
-        <p>Cross two parents within each of 48 families and raise their offspring in a common trial. You choose how many offspring to genotype at 1,200 markers on three simulated chromosomes. The default is 576 offspring, or 12 per family. The offspring inherit chromosome segments from their parents. Only four SNPs immediately flanking each QTL are deliberately correlated with its allele in the founders. Shared ancestry can still produce associations farther away. Marker positions are shown in centimorgans (cM), a measure of genetic distance based on recombination.</p>
+        <figure class="breeding-chromosome">
+          <div class="breeding-chromosome-track" role="img" aria-label="Illustrative chromosome segment with a gold QTL between two nearby green SNP markers and several distant gray SNP markers">
+            <span style="left: 8%"></span><span style="left: 18%"></span><span style="left: 30%"></span>
+            <span class="linked-snp" style="left: 43%"></span><span class="illustrated-qtl" style="left: 50%"></span>
+            <span class="linked-snp" style="left: 57%"></span><span style="left: 72%"></span>
+            <span style="left: 84%"></span><span style="left: 94%"></span>
+          </div>
+          <div class="breeding-chromosome-key"><span>◆ QTL</span><span>● Nearby SNP markers</span><span>● Distant SNP markers</span></div>
+          <figcaption>A QTL is a genomic region that affects a measured trait. The scan tests the SNP markers. Markers close to the QTL may be inherited with it and show an association even when the marker itself has no effect.</figcaption>
+        </figure>
+        <p>Cross two parents within each of 48 families and raise their offspring in a common trial. You choose how many offspring to genotype at 1,200 markers on three simulated chromosomes. The default is 576 offspring, or 12 per family. The offspring inherit chromosome segments from their parents. Only four SNPs immediately flanking each QTL are deliberately correlated with its allele in the founders. Marker positions are shown in centimorgans (cM), a measure of genetic distance based on recombination.</p>
 
         <div class="lab breeding-lab">
           <h3>1. Choose a trait and generate the trial</h3>
           <div class="controls">
             <label>Experiment<select id="breeding-trait"><option value="height">Height · many small effects</option><option value="resistance">Resistance score · two major genes</option></select></label>
             <label>Total offspring<input id="breeding-offspring" type="number" min="96" max="2400" step="1" value="576" required><small>Distributed as evenly as possible across 48 families.</small></label>
-            <label>Standing variation<select id="breeding-structure">
-              <option value="ordinary">Moderate ancestry differences</option>
-              <option value="strong">Strong ancestry differences</option>
-            </select></label>
             <label>Trial seed<input id="breeding-seed" type="number" min="0" max="4294967295" value="42" step="1"></label>
           </div>
           <button type="button" id="breeding-generate">Generate trial</button>
           <p id="breeding-trial-status" class="note" role="status"></p>
 
           <h3>2. Scan the genome</h3>
-          <p>Repeat the marker test across all three chromosomes. Start by comparing offspring within families. Then run the unadjusted scan to see how many additional peaks appear. A peak that shrinks after adjustment may partly reflect shared ancestry or family differences. Scan height and resistance with the same seed to compare their genetic architectures.</p>
-          <div class="controls">
-            <label>Control for structure<select id="breeding-model">
-              <option value="none">Unadjusted</option><option value="source">Compare within breeding sources</option><option value="family" selected>Compare siblings within families</option>
-            </select></label>
-          </div>
+          <p>Run the same marker test across all three chromosomes. Scan height and resistance with the same seed to compare how a trait influenced by many small effects looks next to a trait influenced by two major loci.</p>
           <div class="actions">
             <button type="button" class="primary" id="breeding-scan">Run genome-wide scan</button>
             <label class="inline-option"><input id="breeding-reveal" type="checkbox" disabled> Reveal simulated QTL</label>
           </div>
-          <p class="note">With strong ancestry differences, some SNPs start at very different frequencies in the two breeding sources. The sources also differ in mean trait value. A background SNP can then look associated even if it has no planted trait effect.</p>
           <p id="breeding-scan-status" class="note" role="status"></p>
           <div id="breeding-results" hidden>
             <canvas id="breeding-manhattan" role="img" aria-label="Marker association scores along three chromosomes"></canvas>
-            <div id="breeding-correction" hidden>
-              <p id="breeding-correction-summary" class="note"></p>
-              <button type="button" id="breeding-correction-marker" hidden>Inspect a hit that weakens after correction</button>
-              <p id="breeding-correction-reading" class="note"></p>
-            </div>
             <div id="breeding-hits"></div>
             <p id="breeding-truth" class="note" hidden></p>
             <h3>3. Inspect a marker from your scan</h3>
             <p>Click a point on the genome plot, or choose its position below. Each dot is one offspring. The boxes summarize the middle half of observed values for 0, 1 or 2 alternate copies. The line inside each box marks the median. Whiskers extend to observations within 1.5 box widths of the quartiles. The solid gold line shows the scan’s fitted mean trait for each dosage.</p>
             <label>Scanned marker<select id="breeding-marker"></select></label>
-            <canvas id="breeding-marker-plot" role="img" aria-label="Trait by SNP genotype and breeding source"></canvas>
-            <div class="chart-key" id="breeding-source-key"></div>
+            <canvas id="breeding-marker-plot" role="img" aria-label="Trait by SNP genotype with boxplots and a fitted regression line"></canvas>
             <p id="breeding-marker-model" class="note" role="status"></p>
-            <p>With source or family adjustment, the fit subtracts each group’s average from <strong>both</strong> the genotype and trait before estimating the slope. The test then uses differences among trees within the same group. The boxes still show the original measurements. In adjusted scans, the dashed line shows the unadjusted fit for comparison. A smaller p-value means the estimated slope is large relative to its uncertainty.</p>
+            <p>The slope is the estimated change in trait value per extra alternate allele. The scan automatically compares siblings within families. A small p-value means the estimated slope is large relative to its uncertainty.</p>
           </div>
         </div>
         <footer><a href="#dapc">← Czech spruce study</a><a class="button primary" href="#radiata-blast">Identify a marker with BLAST →</a></footer>
