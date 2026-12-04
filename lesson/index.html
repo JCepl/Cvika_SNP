@@ -70,11 +70,17 @@
           </figure>
           <figure>
             <h2>One chip, many SNPs</h2>
-            <div class="snp-chip-diagram" role="img" aria-label="A schematic chip with many probe spots. A callout connects the chip to a genotype reading.">
-              <div class="snp-chip"><span></span></div>
-              <div class="snp-chip-call">→ <strong>C/T</strong><small>Call at one SNP</small></div>
+            <div class="snp-chip-diagram" role="img" aria-label="Two chip probe spots under a scanner. The spot with bound, fluorescently labeled DNA glows. The spot with no matching DNA bound stays dark.">
+              <div class="snp-chip-example">
+                <div class="snp-chip snp-chip-lit"><span></span></div>
+                <strong>DNA bound</strong><small>Spot lights up</small>
+              </div>
+              <div class="snp-chip-example">
+                <div class="snp-chip snp-chip-dark"><span></span></div>
+                <strong>No DNA bound</strong><small>Spot stays dark</small>
+              </div>
             </div>
-            <figcaption>DNA binds to many tiny probe spots. The scanner reads their signals and software estimates each genotype, such as C/C, C/T or T/T.</figcaption>
+            <figcaption>Matching, fluorescently labeled DNA binds to a probe. Under the scanner, a spot with bound DNA gives a signal. Software compares signals for the two alleles to call C/C, C/T or T/T.</figcaption>
           </figure>
         </div>
         <p>The microsatellite practical used 1 − Hₛ/Hₜ at one locus. This familiar Fₛₜ formula is Nei’s Gₛₜ. The simulator applies it to diversity averaged across loci. Here you can compare it with the other measures before running the full simulation.</p>
@@ -442,12 +448,13 @@
         <h2>Try PCA and DAPC on your simulated populations</h2>
         <div class="callout">
           <h3>Can gene flow erase one population boundary and preserve two others?</h3>
-          <p>Design a three-population experiment. The simulator runs your settings and a zero-migration control with the same seed. Find one generation where your experiment passes all three checks.</p>
-          <ul>
-            <li><strong>Matched control:</strong> A–B Gₛₜ must fall to at most half its control value. A–C and B–C must each retain at least 60% of their own control value.</li>
-            <li><strong>PCA:</strong> In PC1–PC2, C must be at least 1.5 times as far from each of A and B as A and B are from each other.</li>
-            <li><strong>DAPC:</strong> At least 80% of C individuals must be assigned to C when they are left out during cross-validation.</li>
-          </ul>
+          <p>Place A, B and C on the map and set the migration parameters. Run the experiment, then pick a generation. The app compares each pair with its own zero-migration control from that same generation.</p>
+          <ol>
+            <li><strong>Check differentiation.</strong> A–B Gₛₜ must be at most 50% of its control. A–C and B–C must each retain at least 60% of their own control. The comparison plot shows how each pair changes over time.</li>
+            <li><strong>Run PCA at that generation.</strong> The distance from C to its closer neighbor must be at least 1.5 times the A–B distance, measured between population centers in PC1–PC2.</li>
+            <li><strong>Run DAPC at the same generation.</strong> In cross-validation, at least 80% of C individuals must be assigned to C.</li>
+          </ol>
+          <p>All three checks must pass at the same generation. Changing the generation clears both ordinations so you can fit them to the new sample.</p>
         </div>
         <div class="lab breeding-lab">
           <h3>Set up your three populations</h3>
@@ -458,12 +465,14 @@
               <label>Generations<input name="generations" type="number" min="10" max="500" value="100" required></label>
               <label>Random seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
             </div>
-            <p class="note">Each migration percentage applies in both directions. The three populations start at the same frequencies and evolve by drift, migration, and mutation.</p>
             <div class="controls">
-              <label>A ↔ B migration (%)<input name="ab" type="number" min="0" max="50" step="0.1" value="2" required></label>
-              <label>A ↔ C migration (%)<input name="ac" type="number" min="0" max="50" step="0.1" value="2" required></label>
-              <label>B ↔ C migration (%)<input name="bc" type="number" min="0" max="50" step="0.1" value="2" required></label>
+              <label>Population to place<select id="split-map-population"><option value="0">A</option><option value="1">B</option><option value="2">C</option></select></label>
+              <label>Maximum migration at zero distance (%)<input name="peak" type="number" min="0" max="50" step="1" value="50" required></label>
+              <label>Dispersal scale (km)<input name="scale" type="number" min="0.5" max="100" step="0.5" value="12" required></label>
             </div>
+            <p class="note">Select a population and click to place it, or drag an existing marker. Migration decreases with distance and applies in both directions.</p>
+            <canvas id="split-experiment-map" role="img" aria-label="Clickable map for placing populations A, B, and C"></canvas>
+            <p class="note" id="split-map-rates"></p>
             <div class="actions">
               <button type="submit" class="primary">Run experiment and control</button>
               <button type="button" id="split-experiment-abort" hidden>Abort run</button>
@@ -479,6 +488,16 @@
           <div class="actions">
             <button type="button" data-split-ordination="pca" disabled>Run PCA</button>
             <button type="button" data-split-ordination="dapc" disabled>Run DAPC</button>
+          </div>
+          <div id="split-metric-comparison" hidden>
+            <h4>Differentiation with and without migration</h4>
+            <div class="controls">
+              <label>Population pair<select id="split-metric-pair"><option value="0">A–B</option><option value="1">A–C</option><option value="2">B–C</option></select></label>
+              <label>Measure<select id="split-metric-name"><option value="gst">Nei’s Gₛₜ</option><option value="fst">Hudson Fₛₜ</option></select></label>
+            </div>
+            <canvas id="split-metric-plot" role="img" aria-label="Differentiation trajectories for the selected population pair"></canvas>
+            <div class="chart-key" id="split-metric-legend"></div>
+            <p id="split-metric-value" class="note"></p>
           </div>
           <p id="split-control-reading" class="note"></p>
           <p id="split-task-reading" role="status"></p>

@@ -7,6 +7,7 @@ let splitPcaRatio = null;
 let splitCRecall = null;
 let splitExperiment;
 let splitExperimentJob;
+const splitPairs = [[0, 1], [0, 2], [1, 2]];
 const splitGuessStart = $("#split-guess-start");
 const splitGuessPlot = $("#split-guess-plot");
 const splitGuessForm = $("#split-guess-form");
@@ -126,10 +127,8 @@ function runSplitOrdination(method) {
 }
 
 function splitMigrationCheck(run, checkpoint) {
-  const experimental = pairwiseDifferentiation(run, checkpoint);
-  const control = pairwiseDifferentiation({ settings: run.settings, ...run.control }, checkpoint);
-  const pairs = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => {
-    const observed = experimental[i][j].gst, reference = control[i][j].gst;
+  const pairs = splitPairs.map(([i, j]) => {
+    const observed = run.metrics[checkpoint][i][j].gst, reference = run.controlMetrics[checkpoint][i][j].gst;
     return { name: populationName(i) + "–" + populationName(j), observed, reference,
       ratio: observed !== null && reference > 0 ? observed / reference : null };
   });
@@ -161,6 +160,7 @@ function updateSplitTask() {
     (pcaPassed ? "✓ " : "") + "PCA distance ratio: " + ratio + ". " +
     (dapcPassed ? "✓ " : "") + "DAPC validation for C: " + recall + ".";
   if (complete) markPracticalTask("split");
+  drawSplitMetric();
 }
 
 function drawSplitOrdination() {
@@ -313,6 +313,134 @@ const splitExperimentForm = $("#split-experiment");
 const splitExperimentAbort = $("#split-experiment-abort");
 const splitExperimentProgress = $("#split-experiment-progress");
 
+const splitMap = $("#split-experiment-map");
+const splitMapPopulation = $("#split-map-population");
+const splitMapStands = [{ x: 4, y: 10 }, { x: 16, y: 10 }, { x: 10, y: 3 }];
+let splitMapDrag = null;
+
+function drawSplitMap() {
+  const peak = Number(splitExperimentForm.elements.peak.value) / 100;
+  const scale = Number(splitExperimentForm.elements.scale.value);
+  const routes = distanceMigration(splitMapStands, peak, Math.max(0.5, scale));
+  $("#split-map-rates").textContent = splitPairs.map(([i, j]) =>
+    populationName(i) + "–" + populationName(j) + " · " +
+    distanceBetween(splitMapStands[i], splitMapStands[j]).toFixed(1) + " km · " +
+    formatRate(routes[i][j]) + " each way").join("  |  ");
+  if ($("#split-ordination").hidden) return;
+  const { context: ctx, width, height } = canvasFrame(splitMap);
+  const { x, y } = mapGeometry(width, height);
+  ctx.fillStyle = "#edf3e9";
+  ctx.fillRect(x(0), y(landscapeHeight), x(landscapeWidth) - x(0), y(0) - y(landscapeHeight));
+  ctx.strokeStyle = "#ccd9ce";
+  ctx.lineWidth = 1;
+  for (const east of [0, 5, 10, 15, 20]) {
+    ctx.beginPath(); ctx.moveTo(x(east), y(0)); ctx.lineTo(x(east), y(landscapeHeight)); ctx.stroke();
+  }
+  for (const north of [0, 3.5, 7, 10.5, 14]) {
+    ctx.beginPath(); ctx.moveTo(x(0), y(north)); ctx.lineTo(x(landscapeWidth), y(north)); ctx.stroke();
+  }
+  for (const [i, j] of splitPairs) {
+    ctx.strokeStyle = "#64867a";
+    ctx.lineWidth = 0.7 + 7 * routes[i][j];
+    const a = splitMapStands[i], b = splitMapStands[j];
+    ctx.beginPath(); ctx.moveTo(x(a.x), y(a.y)); ctx.lineTo(x(b.x), y(b.y)); ctx.stroke();
+  }
+  ctx.textAlign = "center";
+  splitMapStands.forEach((stand, i) => {
+    ctx.beginPath(); ctx.arc(x(stand.x), y(stand.y), i === Number(splitMapPopulation.value) ? 12 : 9, 0, Math.PI * 2);
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.fillStyle = "white";
+    ctx.fillText(populationName(i), x(stand.x), y(stand.y) + 4);
+  });
+  ctx.fillStyle = "#294740";
+  ctx.fillText("80 × 56 km", (x(0) + x(landscapeWidth)) / 2, y(0) + 18);
+}
+
+function placeSplitStand(event, index) {
+  const rect = splitMap.getBoundingClientRect();
+  const { unit, left, bottom } = mapGeometry(rect.width, rect.height);
+  splitMapStands[index] = {
+    x: Math.max(0, Math.min(landscapeWidth, (event.clientX - rect.left - left) / unit)),
+    y: Math.max(0, Math.min(landscapeHeight, (rect.top + bottom - event.clientY) / unit))
+  };
+  if (splitExperiment) $("#split-run-reading").textContent = "Map changed. Run again to update the results.";
+  drawSplitMap();
+}
+
+splitMap.addEventListener("pointerdown", (event) => {
+  if (splitExperimentJob) return;
+  const rect = splitMap.getBoundingClientRect();
+  const { x, y } = mapGeometry(rect.width, rect.height);
+  const marker = splitMapStands.findIndex((stand) =>
+    Math.hypot(rect.left + x(stand.x) - event.clientX, rect.top + y(stand.y) - event.clientY) < 13);
+  splitMapDrag = marker < 0 ? Number(splitMapPopulation.value) : marker;
+  splitMapPopulation.value = splitMapDrag;
+  splitMap.setPointerCapture(event.pointerId);
+  placeSplitStand(event, splitMapDrag);
+});
+splitMap.addEventListener("pointermove", (event) => {
+  if (splitMapDrag !== null && !splitExperimentJob) placeSplitStand(event, splitMapDrag);
+});
+splitMap.addEventListener("lostpointercapture", () => { splitMapDrag = null; });
+splitMapPopulation.addEventListener("change", drawSplitMap);
+splitExperimentForm.addEventListener("input", drawSplitMap);
+
+const splitMetricPair = $("#split-metric-pair");
+const splitMetricName = $("#split-metric-name");
+
+function drawSplitMetric() {
+  if (!splitExperiment || $("#split-ordination").hidden) return;
+  const [a, b] = splitPairs[Number(splitMetricPair.value)];
+  const key = splitMetricName.value;
+  const { tracedGenerations, metrics, controlMetrics } = splitExperiment;
+  const series = [metrics, controlMetrics].map((data) => data.map((matrix) => matrix[a][b][key]));
+  const values = series.flat().filter((value) => value !== null);
+  const low = Math.min(0, ...values), high = Math.max(0.01, ...values);
+  const { context: ctx, width, height } = canvasFrame($("#split-metric-plot"));
+  const left = 43, right = width - 18, top = 17, bottom = height - 33;
+  const x = (index) => left + tracedGenerations[index] / tracedGenerations.at(-1) * (right - left);
+  const y = (value) => bottom - (value - low) / (high - low) * (bottom - top);
+  ctx.fillStyle = "#294740";
+  for (let i = 0; i <= 4; i += 1) {
+    const value = low + i * (high - low) / 4;
+    ctx.fillText(value.toFixed(2), 3, y(value) + 4);
+    ctx.strokeStyle = "#dce5dc";
+    ctx.beginPath(); ctx.moveTo(left, y(value)); ctx.lineTo(right, y(value)); ctx.stroke();
+  }
+  const picked = Number(splitOrdinationGeneration.value);
+  ctx.strokeStyle = "#aebfb4";
+  ctx.beginPath(); ctx.moveTo(x(picked), top); ctx.lineTo(x(picked), bottom); ctx.stroke();
+  ctx.fillText("0", left, bottom + 18);
+  ctx.fillText("Generation " + tracedGenerations.at(-1), right - 90, bottom + 18);
+  series.forEach((rows, j) => {
+    ctx.strokeStyle = ctx.fillStyle = colors[j];
+    ctx.lineWidth = 2;
+    ctx.setLineDash(linePatterns[j]);
+    ctx.beginPath();
+    let connected = false;
+    rows.forEach((value, i) => {
+      if (value === null) connected = false;
+      else {
+        if (connected) ctx.lineTo(x(i), y(value));
+        else ctx.moveTo(x(i), y(value));
+        connected = true;
+      }
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (rows[picked] !== null) {
+      ctx.beginPath(); ctx.arc(x(picked), y(rows[picked]), 4, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  drawLineLegend($("#split-metric-legend"), [[0, "With migration"], [1, "Zero-migration control"]]);
+  $("#split-metric-value").textContent = "Generation " + tracedGenerations[picked] +
+    " · with migration " + display(series[0][picked]) + " · control " + display(series[1][picked]);
+}
+
+splitMetricPair.addEventListener("change", drawSplitMetric);
+splitMetricName.addEventListener("change", drawSplitMetric);
+
 function finishSplitExperiment(message) {
   clearTimeout(splitExperimentJob.timer);
   splitExperimentJob = null;
@@ -328,8 +456,8 @@ splitExperimentForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (splitExperimentJob) return;
   const values = Object.fromEntries([...new FormData(splitExperimentForm)].map(([key, value]) => [key, Number(value)]));
-  const { n, loci, generations, seed, ab, ac, bc } = values;
-  const matrix = [[0, ab, ac], [ab, 0, bc], [ac, bc, 0]].map((row) => row.map((rate) => rate / 100));
+  const { n, loci, generations, seed, peak, scale } = values;
+  const matrix = distanceMigration(splitMapStands, peak / 100, scale);
   const settings = { n, loci, generations, seed, populations: 3, mutation: 7e-9, matrix };
   const controlSettings = { ...settings, matrix: undefined, migration: 0 };
   const job = { simulation: simulate(settings), primary: null, timer: null };
@@ -355,9 +483,13 @@ splitExperimentForm.addEventListener("submit", (event) => {
         splitExperimentProgress.value = 50;
         $("#split-run-reading").textContent = "Running the matched zero-migration control…";
       } else {
-        splitExperiment = { settings, ...job.primary, control: step.value };
+        const primary = { settings, ...job.primary };
+        const control = { settings, ...step.value };
+        splitExperiment = { ...primary,
+          metrics: primary.tracedGenerations.map((_, i) => pairwiseDifferentiation(primary, i)),
+          controlMetrics: control.tracedGenerations.map((_, i) => pairwiseDifferentiation(control, i)) };
         splitExperimentProgress.value = 100;
-        $("#split-ordination-controls").hidden = false;
+        $("#split-ordination-controls").hidden = $("#split-metric-comparison").hidden = false;
         splitOrdinationGeneration.max = splitExperiment.tracedGenerations.length - 1;
         setSplitCheckpoint(splitExperiment.tracedGenerations.length - 1);
         resetSplitOrdination();
@@ -378,5 +510,13 @@ splitExperimentAbort.addEventListener("click", () => {
   splitExperimentProgress.hidden = true;
   finishSplitExperiment("Experiment aborted.");
 });
-window.addEventListener("hashchange", () => { drawSplitOrdination(); drawSplitGuess(); });
-window.addEventListener("resize", () => { drawSplitOrdination(); drawSplitGuess(); });
+function drawSplitPage() {
+  drawSplitMap();
+  drawSplitMetric();
+  drawSplitOrdination();
+  drawSplitGuess();
+}
+
+window.addEventListener("hashchange", drawSplitPage);
+window.addEventListener("resize", drawSplitPage);
+drawSplitPage();
