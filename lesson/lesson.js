@@ -7,7 +7,6 @@ const practicalTasks = {
   bridge: { storage: "cvika-snp-bridge-task-v1", label: "Connect populations 100 km apart" },
   sketch: { storage: "cvika-snp-sketch-task-v1", label: "Three-SNP differentiation challenge" },
   object: { storage: "cvika-snp-pca-unlocked-v1", label: "PCA object challenge" },
-  split: { storage: "cvika-snp-split-task-v2", label: "Three-population PCA and DAPC" },
   blast: { storage: "cvika-snp-blast-task-v1", label: "Radiata pine BLAST" }
 };
 const learner = $("#learner");

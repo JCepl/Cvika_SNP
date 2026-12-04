@@ -233,15 +233,7 @@ input[type="range"] { accent-color: var(--accent); padding-inline: 0; }
 .blast-sequence { padding: .65rem; border-radius: .4rem; background: #edf4ef; white-space: pre-wrap; overflow-wrap: anywhere; }
 textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-family: ui-monospace, monospace; }
 
-.split-ordination-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .75rem; }
-.split-ordination-plots canvas { height: 325px; }
 
-.split-dapc-tuning { margin: .5rem 0 0; padding: .65rem; background: #f3f6f1; border-radius: .45rem; }
-.split-dapc-tuning figcaption { margin: 0 0 .4rem; font-weight: 650; }
-.split-tuning-bar { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 4rem; gap: .45rem; align-items: center; padding: .12rem .25rem; font-size: .79rem; }
-.split-tuning-bar meter { width: 100%; }
-.split-tuning-bar.selected { background: #dcebe1; font-weight: 700; border-radius: .3rem; }
-.split-tuning-bar span:last-child { text-align: right; }
 .spruce-pipeline { margin: .75rem 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
 .spruce-pipeline summary { cursor: pointer; font-weight: 700; }
 .spruce-pipeline pre { overflow: auto; padding: .75rem; background: #edf4ef; border-radius: .35rem; }
@@ -265,7 +257,7 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 .snp-chip-example small { display: block; }
 .snp-chip-lit span { background: radial-gradient(circle at center, #fff4ad 0 11%, #f5cb4e 12% 20%, #5f6532 30%, #284236 46%); }
 .snp-chip-dark span { background: radial-gradient(circle at center, #41574e 0 20%, #284236 25%); }
-#split-experiment-map, #split-metric-plot { height: 245px; }
+#split-experiment-map { height: 245px; }
 #split-experiment-map { cursor: crosshair; touch-action: none; }
 
 .breeding-chromosome { margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .55rem; background: #f5f8f3; }

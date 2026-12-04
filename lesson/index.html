@@ -32,7 +32,7 @@
           <a href="#ordinate">PCA object challenge</a>
           <a href="#iris">Iris PCA</a>
           <a href="#lda">Iris LDA and DAPC</a>
-          <a href="#split-ordination">PCA and DAPC of your simulated populations</a>
+          <a href="#split-ordination">Guess the simulated population</a>
         </details>
         <details><summary>3. Published Czech spruce study</summary>
           <a href="#dapc">Sampling map, PCA and DAPC</a>
@@ -51,7 +51,6 @@
         <small id="sketch-task-status" role="status">○ Three-SNP differentiation challenge</small>
         <small id="bridge-task-status" role="status">○ Connect populations 100 km apart</small>
         <small id="object-task-status" role="status">○ PCA object challenge</small>
-        <small id="split-task-status" role="status">○ Three-population PCA and DAPC</small>
         <small id="blast-task-status" role="status">○ Radiata pine BLAST</small>
         <small id="save-status" role="status">Saved runs stay in this browser.</small>
       </div>
@@ -448,22 +447,13 @@
         </div>
         <p class="note">The PCA step of DAPC uses all four standardized measurements. <a href="https://link.springer.com/article/10.1186/1471-2156-11-94">Jombart et al. (2010)</a></p>
 
-        <footer><a href="#iris">← Iris PCA</a><a class="button primary" href="#split-ordination">Try PCA and DAPC on your simulated populations →</a></footer>
+        <footer><a href="#iris">← Iris PCA</a><a class="button primary" href="#split-ordination">Guess a simulated population →</a></footer>
       </section>
 
       <section id="split-ordination" class="stage" hidden>
-        <p class="eyebrow">Chapter 2 · Required practical task</p>
-        <h2>Try PCA and DAPC on your simulated populations</h2>
-        <div class="callout">
-          <h3>Can gene flow erase one population boundary and preserve two others?</h3>
-          <p>Place A, B and C on the map and set the migration parameters. Run the experiment, then pick a generation. The app compares each pair with its own zero-migration control from that same generation.</p>
-          <ol>
-            <li><strong>Check differentiation.</strong> A–B Gₛₜ must be at most 50% of its control. A–C and B–C must each retain at least 60% of their own control. The comparison plot shows how each pair changes over time.</li>
-            <li><strong>Run PCA at that generation.</strong> The distance from C to its closer neighbor must be at least 1.5 times the A–B distance, measured between population centers in PC1–PC2.</li>
-            <li><strong>Run DAPC at the same generation.</strong> In cross-validation, at least 80% of C individuals must be assigned to C.</li>
-          </ol>
-          <p>All three checks must pass at the same generation. Changing the generation clears both ordinations so you can fit them to the new sample.</p>
-        </div>
+        <p class="eyebrow">Chapter 2 · DAPC practice</p>
+        <h2>Guess the population</h2>
+        <p>Simulate populations A, B and C, then use a DAPC plot to guess which population an unknown individual came from.</p>
         <div class="lab breeding-lab">
           <h3>Set up your three populations</h3>
           <form id="split-experiment" class="split-experiment-form">
@@ -482,48 +472,23 @@
             <canvas id="split-experiment-map" role="img" aria-label="Clickable map for placing populations A, B, and C"></canvas>
             <p class="note" id="split-map-rates"></p>
             <div class="actions">
-              <button type="submit" class="primary">Run experiment and control</button>
+              <button type="submit" class="primary">Run simulation</button>
               <button type="button" id="split-experiment-abort" hidden>Abort run</button>
               <progress id="split-experiment-progress" max="100" value="0" hidden aria-label="Simulation progress"></progress>
             </div>
           </form>
-          <p id="split-run-reading" role="status">Run your experiment to load both scenarios.</p>
+          <p id="split-run-reading" role="status">Run the simulation to generate your populations.</p>
           <div class="controls" id="split-ordination-controls" hidden>
             <label for="split-ordination-generation">Read generation <output id="split-ordination-generation-value"></output>
               <input id="split-ordination-generation" type="range" min="0" step="1">
             </label>
           </div>
-          <div class="actions">
-            <button type="button" data-split-ordination="pca" disabled>Run PCA</button>
-            <button type="button" data-split-ordination="dapc" disabled>Run DAPC</button>
-          </div>
-          <div id="split-metric-comparison" hidden>
-            <h4>Differentiation with and without migration</h4>
-            <div class="controls">
-              <label>Population pair<select id="split-metric-pair"><option value="0">A–B</option><option value="1">A–C</option><option value="2">B–C</option></select></label>
-              <label>Measure<select id="split-metric-name"><option value="gst">Nei’s Gₛₜ</option><option value="fst">Hudson Fₛₜ</option></select></label>
-            </div>
-            <canvas id="split-metric-plot" role="img" aria-label="Differentiation trajectories for the selected population pair"></canvas>
-            <div class="chart-key" id="split-metric-legend"></div>
-            <p id="split-metric-value" class="note"></p>
-          </div>
-          <p id="split-control-reading" class="note"></p>
-          <p id="split-task-reading" role="status"></p>
-          <div class="split-ordination-plots">
-            <div><p id="split-ordination-pca-status" class="note" role="status"></p><canvas id="split-ordination-pca" role="img" aria-label="PCA of sampled individuals" hidden></canvas></div>
-            <div><p id="split-ordination-dapc-status" class="note" role="status"></p><canvas id="split-ordination-dapc" role="img" aria-label="DAPC of sampled individuals" hidden></canvas>
-              <figure id="split-dapc-tuning" class="split-dapc-tuning" hidden>
-                <figcaption>Validation accuracy by number of PCs</figcaption>
-                <div id="split-dapc-tuning-bars"></div>
-              </figure>
-            </div>
-          </div>
         </div>
         <div class="lab breeding-lab split-guess-lab">
-          <h3>Guess the population</h3>
+          <h3>Identify the unknown individuals</h3>
           <p>Which population did the open circle come from? Use the colored reference individuals to make your guess. The unknowns are held out of the DAPC fit.</p>
           <button type="button" class="primary" id="split-guess-start" disabled>Start guessing</button>
-          <p id="split-guess-status" role="status">Complete a split simulation to start.</p>
+          <p id="split-guess-status" role="status">Complete a simulation to start.</p>
           <canvas id="split-guess-plot" role="img" aria-label="DAPC reference populations and an unknown individual" hidden></canvas>
           <form id="split-guess-form" hidden>
             <label>Population of the unknown <select id="split-guess-choice" required></select></label>
