@@ -48,6 +48,7 @@
       </nav>
       <div class="progress-box">
         <strong>Practical tasks</strong>
+        <small id="sketch-task-status" role="status">○ Three-SNP differentiation challenge</small>
         <small id="object-task-status" role="status">○ PCA object challenge</small>
         <small id="split-task-status" role="status">○ Three-population PCA and DAPC</small>
         <small id="blast-task-status" role="status">○ Radiata pine BLAST</small>
@@ -58,6 +59,24 @@
       <section id="measure" class="stage">
         <p class="eyebrow">00–12 min · Draw the inputs before simulating</p>
         <h1>Sketch the differentiation metrics</h1>
+        <div class="snp-intro">
+          <figure>
+            <h2>One position, two alleles</h2>
+            <div class="snp-sequence-diagram" role="img" aria-label="Two DNA sequences that differ at one position: AGCTGA and AGTTGA">
+              <span>Copy 1</span><code>AG<mark>C</mark>TGA</code>
+              <span>Copy 2</span><code>AG<mark>T</mark>TGA</code>
+            </div>
+            <figcaption>A SNP is a position in DNA where individuals can carry different bases. A tree with these two copies has genotype C/T at this SNP.</figcaption>
+          </figure>
+          <figure>
+            <h2>One chip, many SNPs</h2>
+            <div class="snp-chip-diagram" role="img" aria-label="A schematic chip with many probe spots. A callout connects the chip to a genotype reading.">
+              <div class="snp-chip"><span></span></div>
+              <div class="snp-chip-call">→ <strong>C/T</strong><small>Call at one SNP</small></div>
+            </div>
+            <figcaption>DNA binds to many tiny probe spots. The scanner reads their signals and software estimates each genotype, such as C/C, C/T or T/T.</figcaption>
+          </figure>
+        </div>
         <p>The microsatellite practical used 1 − Hₛ/Hₜ at one locus. This familiar Fₛₜ formula is Nei’s Gₛₜ. The simulator applies it to diversity averaged across loci. Here you can compare it with the other measures before running the full simulation.</p>
         <h2 class="metric-heading">Differentiation measures</h2>
         <p>Let <strong>p<sub>a</sub></strong> and <strong>p<sub>b</sub></strong> be the alternate-allele frequencies in the two populations. Their mean is p̄ = (p<sub>a</sub> + p<sub>b</sub>)/2. The sketch uses three probabilities of drawing different alleles.</p>
@@ -110,6 +129,10 @@
         <p>At generation 40 below, the three SNPs have Gₛₜ values of 0.360, 0.028 and 0.000. Their arithmetic mean is 0.129. The simulator instead combines the diversity terms first. It gets (1.180 − 0.995) / 1.180 ≈ <strong>0.157</strong>. The same averaging order is used for the lab’s G′ₛₜ and Jost’s D summaries.</p>
         <h2 class="metric-heading">Draw and compare three SNPs</h2>
         <p>Each panel tracks the alternate allele at a different SNP in populations A and B. Drag the points to change the trajectories. Use the selector below to see how one SNP differs from the multilocus result. Hover over a plot for values.</p>
+        <div class="callout">
+          <h3>Challenge · Keep one SNP divergent</h3>
+          <p>Bring the combined Hudson Fₛₜ below <strong>0.23</strong> at generation 40 while keeping the entire original SNP 1 path. You can explore SNP 1 too. Use <strong>Restore SNP 1</strong> to bring back its original path without losing your edits to SNPs 2 and 3.</p>
+        </div>
         <div class="lab metric-sketch">
           <div class="sketch-charts">
             <figure><canvas data-sketch-locus="0" role="img" aria-label="Editable alternate allele frequencies for SNP 1"></canvas></figure>
@@ -122,12 +145,15 @@
               <option value="all">All three SNPs combined</option><option value="0">SNP 1</option>
               <option value="1">SNP 2</option><option value="2">SNP 3</option>
             </select></label>
-            <button type="button" id="reset-sketch">Reset paths</button>
+            <button type="button" id="restore-sketch-snp1">Restore SNP 1</button>
+            <button type="button" id="reset-sketch">Reset all paths</button>
           </div>
           <div class="sketch-charts"><figure><canvas id="sketch-metrics" role="img" aria-label="Four differentiation metrics calculated from the sketched paths"></canvas><figcaption class="chart-key" id="sketch-legend"></figcaption></figure></div>
           <div class="sketch-actions">
             <p class="note">The Hudson correction uses 100 sampled diploid individuals from each population.</p>
             <p id="sketch-final"></p>
+            <button type="button" class="primary" id="check-sketch-challenge">Check challenge</button>
+            <p id="sketch-challenge-feedback" role="status"></p>
           </div>
         </div>
         <footer><a class="button primary" href="#simulate">Open the simulator →</a></footer>

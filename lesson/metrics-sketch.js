@@ -107,9 +107,40 @@ function renderMetricSketch() {
     chartTypes.metrics.series.map(([key, title]) => title + " " + display(final[key])).join(" · ");
 }
 
+const sketchChallengeFeedback = $("#sketch-challenge-feedback");
+
+function refreshEditedSketch() {
+  sketchChallengeFeedback.textContent = "";
+  renderMetricSketch();
+}
+
 $("#reset-sketch").addEventListener("click", () => {
   sketchPaths = copySketchPaths();
-  renderMetricSketch();
+  refreshEditedSketch();
+});
+
+$("#restore-sketch-snp1").addEventListener("click", () => {
+  sketchPaths[0] = startPaths[0].map((pair) => [...pair]);
+  refreshEditedSketch();
+});
+
+function sketchChallengeResult() {
+  const fst = sketchMetricRows(sketchPaths.map(sketchModel), "all").at(-1).fst;
+  const original = sketchPaths[0].every((pair, i) =>
+    pair.every((frequency, j) => frequency === startPaths[0][i][j]));
+  return { fst, original, passed: original && fst !== null && fst < .23 };
+}
+
+$("#check-sketch-challenge").addEventListener("click", () => {
+  const { fst, original, passed } = sketchChallengeResult();
+  const reading = "Combined Hudson Fₛₜ at generation 40: " + display(fst) + ".";
+  if (passed) {
+    markPracticalTask("sketch");
+    sketchChallengeFeedback.textContent = "✓ Challenge completed. " + reading;
+  } else {
+    sketchChallengeFeedback.textContent = reading + (original ? " The target is below 0.23."
+      : " SNP 1 has changed. Restore its original path before checking again.");
+  }
 });
 
 function attachSketchTooltip(canvas, series, min, getRows) {
@@ -164,7 +195,7 @@ sketchFrequencyCanvases.forEach((canvas, locus) => {
     const frequency = Number(Math.max(0, Math.min(1, (bottom - py) / (bottom - top))).toFixed(2));
     const { i, group } = draggedCheckpoint;
     sketchPaths[locus][i][group] = frequency;
-    renderMetricSketch();
+    refreshEditedSketch();
   });
   canvas.addEventListener("lostpointercapture", () => { draggedCheckpoint = null; });
   attachSketchTooltip(canvas, frequencySeries, 0, () => sketchModel(sketchPaths[locus]));

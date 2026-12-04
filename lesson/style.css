@@ -251,3 +251,14 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 #split-guess-form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding: 0; }
 
 .split-experiment-form { padding: 0; }
+
+.snp-intro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; margin: 1rem 0 1.25rem; }
+.snp-intro figure { margin: 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .55rem; background: #f5f8f3; }
+.snp-intro h2 { margin: 0 0 .45rem; font-size: 1.1rem; }
+.snp-sequence-diagram { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .3rem .6rem; min-height: 5rem; }
+.snp-sequence-diagram code { letter-spacing: .22em; font-size: 1.05rem; }
+.snp-sequence-diagram mark { background: #f3d996; color: #3c311b; padding: .15em; border-radius: .15rem; }
+.snp-chip-diagram { display: flex; align-items: center; gap: .75rem; min-height: 5rem; }
+.snp-chip { display: grid; place-items: center; width: 5rem; height: 4.65rem; border: .3rem solid #65746b; border-radius: .35rem; background: #233d35; }
+.snp-chip span { width: 3.35rem; height: 3.15rem; background: radial-gradient(circle, #efc66d 2px, transparent 2.5px) 0 0 / 8px 8px, #365b4b; border: 1px solid #9db9a2; }
+.snp-chip-call small { display: block; color: var(--muted); }

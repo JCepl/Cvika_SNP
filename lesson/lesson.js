@@ -4,6 +4,7 @@ const $ = (selector) => document.querySelector(selector);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const storageKey = "cvika-snp-runs-v1";
 const practicalTasks = {
+  sketch: { storage: "cvika-snp-sketch-task-v1", label: "Three-SNP differentiation challenge" },
   object: { storage: "cvika-snp-pca-unlocked-v1", label: "PCA object challenge" },
   split: { storage: "cvika-snp-split-task-v2", label: "Three-population PCA and DAPC" },
   blast: { storage: "cvika-snp-blast-task-v1", label: "Radiata pine BLAST" }
