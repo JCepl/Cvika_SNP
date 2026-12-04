@@ -5,6 +5,8 @@ const splitOrdinationButtons = all("[data-split-ordination]");
 const splitOrdinationResults = { pca: null, dapc: null };
 let splitPcaRatio = null;
 let splitCRecall = null;
+let splitExperiment;
+let splitExperimentJob;
 const splitGuessStart = $("#split-guess-start");
 const splitGuessPlot = $("#split-guess-plot");
 const splitGuessForm = $("#split-guess-form");
@@ -41,9 +43,9 @@ function runSplitOrdination(method) {
   const checkpoint = Number(splitOrdinationGeneration.value);
   const splitOrdinationPlot = $("#split-ordination-" + method);
   const splitOrdinationStatus = $("#split-ordination-" + method + "-status");
-  const generation = latest.tracedGenerations[checkpoint];
-  const { populations, loci } = latest.settings;
-  const { rows, perPopulation, markerCount } = splitOrdinationSample(latest, checkpoint);
+  const generation = splitExperiment.tracedGenerations[checkpoint];
+  const { populations, loci } = splitExperiment.settings;
+  const { rows, perPopulation, markerCount } = splitOrdinationSample(splitExperiment, checkpoint);
   const groups = rows.map((_, i) => Math.floor(i / perPopulation));
   const names = Array.from({ length: populations }, (_, i) => "Population " + populationName(i));
   const fit = postPca(rows, method === "pca" ? 2 : 8);
@@ -123,22 +125,42 @@ function runSplitOrdination(method) {
   drawSplitOrdination();
 }
 
+function splitMigrationCheck(run, checkpoint) {
+  const experimental = pairwiseDifferentiation(run, checkpoint);
+  const control = pairwiseDifferentiation({ settings: run.settings, ...run.control }, checkpoint);
+  const pairs = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => {
+    const observed = experimental[i][j].gst, reference = control[i][j].gst;
+    return { name: populationName(i) + "–" + populationName(j), observed, reference,
+      ratio: observed !== null && reference > 0 ? observed / reference : null };
+  });
+  const [ab, ac, bc] = pairs.map(({ ratio }) => ratio);
+  const passed = pairs.every(({ ratio }) => ratio !== null) && ab <= 0.5 && ac >= 0.6 && bc >= 0.6;
+  return { pairs, passed };
+}
+
 function updateSplitTask() {
   const output = $("#split-task-reading");
-  if (!latest || latest.settings.populations !== 3) {
-    output.textContent = latest ? "The task needs exactly three populations. You can still explore this run below." : "";
+  if (!splitExperiment) {
+    output.textContent = "";
+    $("#split-control-reading").textContent = "";
     return;
   }
+  const { pairs, passed } = splitMigrationCheck(splitExperiment, Number(splitOrdinationGeneration.value));
+  $("#split-control-reading").textContent = "Gₛₜ with migration / control · " + pairs.map(({ name, observed, reference, ratio }) =>
+    name + " " + display(observed) + " / " + display(reference) +
+    (ratio === null ? "" : " (" + (ratio * 100).toFixed(0) + "% of control)")).join(" · ") +
+    (pairs.some(({ ratio }) => ratio === null) ? ". A ratio needs positive Gₛₜ in its control." : ".");
   const pcaPassed = splitPcaRatio !== null && splitPcaRatio >= 1.5;
   const dapcPassed = splitCRecall !== null && splitCRecall >= 0.8;
   const ratio = splitPcaRatio === Infinity ? "A and B centers coincide" :
     splitPcaRatio === null ? "run PCA with two varying axes" : splitPcaRatio.toFixed(2) + "× (target 1.50×)";
-  const recall = splitCRecall === null ? "run DAPC with at least three sampled individuals per population" :
-    (100 * splitCRecall).toFixed(0) + "% (target 80%)";
-  output.textContent = (pcaPassed && dapcPassed ? "✓ Task completed. " : "") +
+  const recall = splitCRecall === null ? "run DAPC" : (100 * splitCRecall).toFixed(0) + "% (target 80%)";
+  const complete = passed && pcaPassed && dapcPassed;
+  output.textContent = (complete ? "✓ Task completed. " : "") +
+    (passed ? "✓ Migration contrast met. " : "Migration contrast pending. ") +
     (pcaPassed ? "✓ " : "") + "PCA distance ratio: " + ratio + ". " +
     (dapcPassed ? "✓ " : "") + "DAPC validation for C: " + recall + ".";
-  if (pcaPassed && dapcPassed) markPracticalTask("split");
+  if (complete) markPracticalTask("split");
 }
 
 function drawSplitOrdination() {
@@ -214,7 +236,7 @@ function showSplitGuessQuestion() {
 }
 
 splitGuessStart.addEventListener("click", () => {
-  splitGuess = makeSplitGuess(latest, Number(splitOrdinationGeneration.value));
+  splitGuess = makeSplitGuess(splitExperiment, Number(splitOrdinationGeneration.value));
   if (!splitGuess) {
     $("#split-guess-status").textContent = "These samples did not produce a usable discriminant axis. Try another generation or simulation.";
     return;
@@ -253,11 +275,11 @@ splitGuessNext.addEventListener("click", () => {
 function resetSplitGuess() {
   splitGuess = null;
   splitGuessStart.textContent = "Start guessing";
-  splitGuessStart.disabled = !latest || latest.settings.n < 4;
+  splitGuessStart.disabled = !splitExperiment || splitExperiment.settings.n < 4;
   splitGuessForm.hidden = splitGuessPlot.hidden = true;
   $("#split-guess-feedback").textContent = "";
   $("#split-guess-status").textContent = splitGuessStart.disabled
-    ? "Run a split simulation with at least four individuals per population." : "";
+    ? "Run your experiment to start guessing." : "";
 }
 
 function resetSplitOrdination() {
@@ -273,7 +295,7 @@ function resetSplitOrdination() {
 }
 
 function setSplitCheckpoint(index) {
-  const generation = latest.tracedGenerations[index];
+  const generation = splitExperiment.tracedGenerations[index];
   splitOrdinationGeneration.value = index;
   splitOrdinationGeneration.setAttribute("aria-valuetext", "Generation " + generation);
   $("#split-ordination-generation-value").value = generation;
@@ -282,32 +304,79 @@ function setSplitCheckpoint(index) {
 splitOrdinationGeneration.addEventListener("input", () => {
   const index = Number(splitOrdinationGeneration.value);
   setSplitCheckpoint(index);
-  const slider = $("#generation");
-  slider.value = latest.tracedGenerations[index];
-  slider.dispatchEvent(new Event("input"));
   resetSplitOrdination();
 });
 for (const button of splitOrdinationButtons) {
   button.addEventListener("click", () => runSplitOrdination(button.dataset.splitOrdination));
 }
-document.addEventListener("simulation-complete", () => {
-  const { settings, tracedGenerations } = latest;
-  $("#split-run-reading").textContent = "Latest run · " + settings.populations + " populations · seed " + settings.seed + ".";
-  $("#split-ordination-controls").hidden = false;
-  splitOrdinationGeneration.max = tracedGenerations.length - 1;
-  splitOrdinationGeneration.disabled = tracedGenerations.length === 1;
-  splitOrdinationButtons.forEach((button) => { button.disabled = false; });
-  setSplitCheckpoint(tracedGenerations.indexOf(Math.min(100, settings.generations)));
-  resetSplitOrdination();
-});
-window.addEventListener("hashchange", () => {
-  if ($("#split-ordination").hidden || !latest) return;
-  const index = pairCheckpoint();
-  if (index !== Number(splitOrdinationGeneration.value)) {
-    setSplitCheckpoint(index);
-    resetSplitOrdination();
+const splitExperimentForm = $("#split-experiment");
+const splitExperimentAbort = $("#split-experiment-abort");
+const splitExperimentProgress = $("#split-experiment-progress");
+
+function finishSplitExperiment(message) {
+  clearTimeout(splitExperimentJob.timer);
+  splitExperimentJob = null;
+  for (const control of splitExperimentForm.elements) control.disabled = false;
+  splitExperimentAbort.hidden = true;
+  splitOrdinationGeneration.disabled = !splitExperiment;
+  splitOrdinationButtons.forEach((button) => { button.disabled = !splitExperiment; });
+  splitGuessStart.disabled = !splitExperiment;
+  $("#split-run-reading").textContent = message;
+}
+
+splitExperimentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (splitExperimentJob) return;
+  const values = Object.fromEntries([...new FormData(splitExperimentForm)].map(([key, value]) => [key, Number(value)]));
+  const { n, loci, generations, seed, ab, ac, bc } = values;
+  const matrix = [[0, ab, ac], [ab, 0, bc], [ac, bc, 0]].map((row) => row.map((rate) => rate / 100));
+  const settings = { n, loci, generations, seed, populations: 3, mutation: 7e-9, matrix };
+  const controlSettings = { ...settings, matrix: undefined, migration: 0 };
+  const job = { simulation: simulate(settings), primary: null, timer: null };
+  splitExperimentJob = job;
+  for (const control of splitExperimentForm.elements) control.disabled = control !== splitExperimentAbort;
+  splitExperimentAbort.hidden = splitExperimentProgress.hidden = false;
+  splitExperimentProgress.value = 0;
+  splitOrdinationButtons.forEach((button) => { button.disabled = true; });
+  splitGuessStart.disabled = true;
+  splitOrdinationGeneration.disabled = true;
+  $("#split-run-reading").textContent = "Running the migration experiment…";
+
+  function advance() {
+    try {
+      const deadline = performance.now() + 10;
+      let step;
+      do { step = job.simulation.next(); } while (!step.done && performance.now() < deadline);
+      if (!step.done) {
+        splitExperimentProgress.value = Math.floor((step.value + (job.primary ? 100 : 0)) / 2);
+      } else if (!job.primary) {
+        job.primary = step.value;
+        job.simulation = simulate(controlSettings);
+        splitExperimentProgress.value = 50;
+        $("#split-run-reading").textContent = "Running the matched zero-migration control…";
+      } else {
+        splitExperiment = { settings, ...job.primary, control: step.value };
+        splitExperimentProgress.value = 100;
+        $("#split-ordination-controls").hidden = false;
+        splitOrdinationGeneration.max = splitExperiment.tracedGenerations.length - 1;
+        setSplitCheckpoint(splitExperiment.tracedGenerations.length - 1);
+        resetSplitOrdination();
+        finishSplitExperiment("Experiment and control ready · " + n + " individuals per population · seed " + seed + ".");
+        return;
+      }
+      job.timer = setTimeout(advance, 0);
+    } catch (error) {
+      console.error(error);
+      splitExperimentProgress.hidden = true;
+      finishSplitExperiment("The run stopped before completion.");
+    }
   }
-  drawSplitOrdination();
-  drawSplitGuess();
+  job.timer = setTimeout(advance, 0);
 });
+
+splitExperimentAbort.addEventListener("click", () => {
+  splitExperimentProgress.hidden = true;
+  finishSplitExperiment("Experiment aborted.");
+});
+window.addEventListener("hashchange", () => { drawSplitOrdination(); drawSplitGuess(); });
 window.addEventListener("resize", () => { drawSplitOrdination(); drawSplitGuess(); });

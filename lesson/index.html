@@ -415,17 +415,36 @@
         <p class="eyebrow">Chapter 2 · Required practical task</p>
         <h2>Try PCA and DAPC on your simulated populations</h2>
         <div class="callout">
-          <h3>Can you make two neighbors and one outlier?</h3>
-          <p>Simulate exactly three populations. Aim for A and B to be close together in PCA, with C farther away. Then see whether DAPC can recognize individuals from C using their SNPs.</p>
+          <h3>Can gene flow erase one population boundary and preserve two others?</h3>
+          <p>Design a three-population experiment. The simulator runs your settings and a zero-migration control with the same seed. Find one generation where your experiment passes all three checks.</p>
           <ul>
-            <li><strong>PCA:</strong> In the PC1–PC2 plot, C must be at least 1.5 times as far from each of A and B as A and B are from each other. Distances are measured between population centers.</li>
-            <li><strong>DAPC:</strong> At least 80% of sampled C individuals must be assigned to C when they are left out of the fit during cross-validation.</li>
+            <li><strong>Matched control:</strong> A–B Gₛₜ must fall to at most half its control value. A–C and B–C must each retain at least 60% of their own control value.</li>
+            <li><strong>PCA:</strong> In PC1–PC2, C must be at least 1.5 times as far from each of A and B as A and B are from each other.</li>
+            <li><strong>DAPC:</strong> At least 80% of C individuals must be assigned to C when they are left out during cross-validation.</li>
           </ul>
-          <p>Compare the methods. PCA sees genotypes alone, while DAPC knows the training populations. Look at where A and B overlap in each plot.</p>
         </div>
         <div class="lab breeding-lab">
-          <p id="split-run-reading" role="status">Run the split simulation to load your populations.</p>
-          <a class="button" href="#simulate">Set up the split simulation</a>
+          <h3>Set up your three populations</h3>
+          <form id="split-experiment" class="split-experiment-form">
+            <div class="controls">
+              <label>Individuals per population<input name="n" type="number" min="4" max="2000" value="100" required></label>
+              <label>SNPs<input name="loci" type="number" min="2" max="2000" value="500" required></label>
+              <label>Generations<input name="generations" type="number" min="10" max="500" value="100" required></label>
+              <label>Random seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
+            </div>
+            <p class="note">Each migration percentage applies in both directions. The three populations start at the same frequencies and evolve by drift, migration, and mutation.</p>
+            <div class="controls">
+              <label>A ↔ B migration (%)<input name="ab" type="number" min="0" max="50" step="0.1" value="2" required></label>
+              <label>A ↔ C migration (%)<input name="ac" type="number" min="0" max="50" step="0.1" value="2" required></label>
+              <label>B ↔ C migration (%)<input name="bc" type="number" min="0" max="50" step="0.1" value="2" required></label>
+            </div>
+            <div class="actions">
+              <button type="submit" class="primary">Run experiment and control</button>
+              <button type="button" id="split-experiment-abort" hidden>Abort run</button>
+              <progress id="split-experiment-progress" max="100" value="0" hidden aria-label="Simulation progress"></progress>
+            </div>
+          </form>
+          <p id="split-run-reading" role="status">Run your experiment to load both scenarios.</p>
           <div class="controls" id="split-ordination-controls" hidden>
             <label for="split-ordination-generation">Read generation <output id="split-ordination-generation-value"></output>
               <input id="split-ordination-generation" type="range" min="0" step="1">
@@ -435,6 +454,7 @@
             <button type="button" data-split-ordination="pca" disabled>Run PCA</button>
             <button type="button" data-split-ordination="dapc" disabled>Run DAPC</button>
           </div>
+          <p id="split-control-reading" class="note"></p>
           <p id="split-task-reading" role="status"></p>
           <div class="split-ordination-plots">
             <div><p id="split-ordination-pca-status" class="note" role="status"></p><canvas id="split-ordination-pca" role="img" aria-label="PCA of sampled individuals" hidden></canvas></div>
@@ -570,6 +590,10 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
           <div class="controls">
             <label>Experiment<select id="breeding-trait"><option value="height">Height · many small effects</option><option value="resistance">Resistance score · two major genes</option></select></label>
             <label>Total offspring<input id="breeding-offspring" type="number" min="96" max="2400" step="1" value="576" required><small>Distributed as evenly as possible across 48 families.</small></label>
+            <label>Standing variation<select id="breeding-structure">
+              <option value="ordinary">Moderate ancestry differences</option>
+              <option value="strong">Strong ancestry differences</option>
+            </select></label>
             <label>Trial seed<input id="breeding-seed" type="number" min="0" max="4294967295" value="42" step="1"></label>
           </div>
           <button type="button" id="breeding-generate">Generate trial</button>
@@ -586,9 +610,15 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
             <button type="button" class="primary" id="breeding-scan">Run genome-wide scan</button>
             <label class="inline-option"><input id="breeding-reveal" type="checkbox" disabled> Reveal simulated QTL</label>
           </div>
+          <p class="note">With strong ancestry differences, some SNPs start at very different frequencies in the two breeding sources. The sources also differ in mean trait value. A background SNP can then look associated even if it has no planted trait effect.</p>
           <p id="breeding-scan-status" class="note" role="status"></p>
           <div id="breeding-results" hidden>
             <canvas id="breeding-manhattan" role="img" aria-label="Marker association scores along three chromosomes"></canvas>
+            <div id="breeding-correction" hidden>
+              <p id="breeding-correction-summary" class="note"></p>
+              <button type="button" id="breeding-correction-marker" hidden>Inspect a hit that weakens after correction</button>
+              <p id="breeding-correction-reading" class="note"></p>
+            </div>
             <div id="breeding-hits"></div>
             <p id="breeding-truth" class="note" hidden></p>
             <h3>3. Inspect a marker from your scan</h3>

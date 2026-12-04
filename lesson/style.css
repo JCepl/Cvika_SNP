@@ -249,3 +249,5 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 .split-guess-lab { margin-top: 1rem; }
 #split-guess-plot { height: 325px; }
 #split-guess-form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding: 0; }
+
+.split-experiment-form { padding: 0; }

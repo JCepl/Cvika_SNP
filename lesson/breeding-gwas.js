@@ -6,6 +6,7 @@ const breedingModel = $("#breeding-model");
 const breedingReveal = $("#breeding-reveal");
 const breedingSeed = $("#breeding-seed");
 const breedingOffspring = $("#breeding-offspring");
+const breedingStructure = $("#breeding-structure");
 const breedingFamilies = 48;
 let breedingTrial;
 let breedingScan;
@@ -15,7 +16,7 @@ function breedingNormal(random) {
   return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
 }
 
-function makeBreedingTrial(seed, totalOffspring = 576) {
+function makeBreedingTrial(seed, totalOffspring = 576, strongStructure = false) {
   const random = seededRandom(seed);
   const markerCount = 400;
   const tagWindow = 0.5; // Four assayed SNPs flank each simulated QTL.
@@ -53,13 +54,16 @@ function makeBreedingTrial(seed, totalOffspring = 576) {
           const distance = Math.abs(qtls[locus.tag].position - locus.position);
           if (random() < 0.95 - distance * 0.4) return causalAlleles[locus.tag];
         }
-        return Number(random() < frequency);
+        // Ancestry-informative background SNPs carry no direct trait effect.
+        const ancestryMarker = strongStructure && locus.tag < 0 && locus.marker % 5 === 0;
+        const alternateCommon = (locus.marker / 5) % 2 === source;
+        return Number(random() < (ancestryMarker ? (alternateCommon ? 0.8 : 0.2) : frequency));
       });
     }));
     for (let offspring = 0; offspring < offspringPerFamily; offspring += 1) {
       const dosage = new Uint8Array(markers.length);
-      let height = 115 + 4 * source + 3 * familyEffect + 4 * breedingNormal(random);
-      let resistance = 48 + 5 * source + 4 * familyEffect + 5 * breedingNormal(random);
+      let height = 115 + (strongStructure ? 10 : 4) * source + 3 * familyEffect + 4 * breedingNormal(random);
+      let resistance = 48 + (strongStructure ? 11 : 5) * source + 4 * familyEffect + 5 * breedingNormal(random);
       chromosomes.forEach(({ loci }, c) => {
         let mother = Number(random() < 0.5), father = 2 + Number(random() < 0.5);
         loci.forEach((locus, i) => {
@@ -93,12 +97,14 @@ function hideBreedingScan() {
 
 function generateBreedingTrial() {
   if (!breedingOffspring.reportValidity() || !breedingSeed.reportValidity()) return;
-  breedingTrial = makeBreedingTrial(Number(breedingSeed.value), Number(breedingOffspring.value));
+  breedingTrial = makeBreedingTrial(Number(breedingSeed.value), Number(breedingOffspring.value),
+    breedingStructure.value === "strong");
   breedingMarker.innerHTML = breedingTrial.markers.map(({ chromosome, position, marker }) =>
     '<option value="' + marker + '">Chr ' + chromosome + ' · ' + position.toFixed(3) + ' cM</option>').join("");
   breedingMarker.value = "15";
   $("#breeding-trial-status").textContent = breedingTrial.trees.length +
-    " offspring · " + breedingFamilies + " full-sib families · 2 breeding sources · " + breedingTrial.markers.length + " markers";
+    " offspring · " + breedingFamilies + " full-sib families · 2 breeding sources · " + breedingTrial.markers.length + " markers · " +
+    breedingStructure.selectedOptions[0].textContent.toLowerCase();
   hideBreedingScan();
   drawBreedingMarker();
 }
@@ -200,20 +206,41 @@ function drawBreedingMarker() {
     : "This marker has too little genotype variation for the selected model to estimate a slope.";
 }
 
-function scanBreedingTrial() {
-  const { trees, markers } = breedingTrial;
-  const model = breedingModel.value;
+function scanBreedingMarkers(trial, trait, model) {
+  const { trees, markers } = trial;
   const groups = trees.map((tree) => model === "family" ? tree.family : model === "source" ? tree.source : 0);
   const groupCount = model === "family" ? breedingFamilies : model === "source" ? 2 : 1;
-  const fit = prepareAssociation(trees.map((tree) => tree[breedingTrait.value]), groups, groupCount);
-  const results = markers.flatMap(({ marker, chromosome, position }) => {
+  const fit = prepareAssociation(trees.map((tree) => tree[trait]), groups, groupCount);
+  return markers.flatMap(({ marker, chromosome, position }) => {
     const dosage = trees.map((tree) => tree.dosage[marker]);
     const association = fit(dosage);
     const frequency = dosage.reduce((sum, value) => sum + value, 0) / (2 * trees.length);
     return association ? [{ ...association, locus: marker, chromosome, position, maf: Math.min(frequency, 1 - frequency) }] : [];
   });
+}
+
+function scanBreedingTrial() {
+  const model = breedingModel.value;
+  const trait = breedingTrait.value;
+  const results = scanBreedingMarkers(breedingTrial, trait, model);
   const cutoff = 0.05 / Math.max(1, results.length);
   breedingScan = { results, cutoff };
+  const comparison = $("#breeding-correction");
+  comparison.hidden = model === "none";
+  $("#breeding-correction-reading").textContent = "";
+  if (model !== "none") {
+    const raw = scanBreedingMarkers(breedingTrial, trait, "none");
+    const adjustedByLocus = new Map(results.map((marker) => [marker.locus, marker.p]));
+    const hits = raw.filter(({ p }) => p < cutoff);
+    const planted = breedingTrial.qtls.filter((qtl) => qtl[trait] !== 0);
+    const nearbyQtl = (marker) => planted.some((qtl) =>
+      qtl.chromosome === marker.chromosome && Math.abs(qtl.position - marker.position) < 10);
+    breedingScan.correctionExample = hits.find((marker) =>
+      !nearbyQtl(marker) && adjustedByLocus.get(marker.locus) >= cutoff);
+    $("#breeding-correction-summary").textContent = "Same trees and significance threshold: " + hits.length +
+      " unadjusted hits · " + results.filter(({ p }) => p < cutoff).length + " after correction.";
+    $("#breeding-correction-marker").hidden = !breedingScan.correctionExample;
+  }
   const top = results.reduce((best, marker) => !best || marker.p < best.p ? marker : best, null);
   if (top) breedingMarker.value = top.locus;
   breedingReveal.disabled = false;
@@ -295,6 +322,23 @@ $("#breeding-manhattan").addEventListener("click", (event) => {
   if (!nearest) return;
   breedingMarker.value = nearest.marker.locus;
   redrawBreedingSelection();
+});
+$("#breeding-correction-marker").addEventListener("click", () => {
+  const marker = breedingScan.correctionExample;
+  breedingMarker.value = marker.locus;
+  redrawBreedingSelection();
+  const trait = breedingTrait.value;
+  const readings = [0, 1].map((source) => {
+    const trees = breedingTrial.trees.filter((tree) => tree.source === source);
+    const frequency = trees.reduce((sum, tree) => sum + tree.dosage[marker.locus], 0) / (2 * trees.length);
+    const mean = trees.reduce((sum, tree) => sum + tree[trait], 0) / trees.length;
+    return "Source " + (source === 0 ? "A" : "B") + ": " + (100 * frequency).toFixed(0) +
+      "% alternate allele, mean " + mean.toFixed(1) + " " + breedingUnit();
+  });
+  const corrected = breedingScan.results.find(({ locus }) => locus === marker.locus);
+  $("#breeding-correction-reading").textContent = "SNP " + (marker.locus + 1) + " · " +
+    readings.join(" · ") + ". Unadjusted p = " + marker.p.toExponential(2) + ", corrected p = " +
+    corrected.p.toExponential(2) + ". The dot colors and fitted lines below show the contrast.";
 });
 breedingMarker.addEventListener("change", redrawBreedingSelection);
 breedingModel.addEventListener("change", hideBreedingScan);
