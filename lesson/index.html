@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>From PCA to population structure · SNP lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="lesson.js" defer></script>
+  <script src="ordination-data.js" defer></script>
+  <script src="ordination-demo.js" defer></script>
+  <script src="landscape.js" defer></script>
+  <script src="metrics-sketch.js" defer></script>
+  <script src="gwas.js" defer></script>
+  <script src="postglacial.js" defer></script>
+  <script src="split-ordination.js" defer></script>
+  <script src="breeding-gwas.js" defer></script>
+  <script src="radiata-sequences.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div><strong>Population genetics lab</strong><span> / SNP practical</span></div>
+    <div class="draft">Five-chapter practical</div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <nav aria-label="Lesson chapters">
+        <details open><summary>1. Population divergence</summary>
+          <a href="#measure">Sketch the metrics</a>
+          <a href="#simulate">Simulate the split</a>
+        </details>
+        <details><summary>2. From PCA to DAPC</summary>
+          <a href="#ordinate">PCA object challenge</a>
+          <a href="#iris">Iris PCA</a>
+          <a href="#lda">Iris LDA and DAPC</a>
+          <a href="#split-ordination">PCA and DAPC of your simulated populations</a>
+        </details>
+        <details><summary>3. Published Czech spruce study</summary>
+          <a href="#dapc">Sampling map, PCA and DAPC</a>
+        </details>
+        <details><summary>4. GWAS in a breeding trial</summary>
+          <a href="#breeding-gwas">1. GWAS · height and resistance</a>
+          <a href="#radiata-blast">2. BLAST · identify a marker</a>
+        </details>
+        <details><summary>5. Postglacial spruce simulation</summary>
+          <a href="#postglacial">Simulate and analyze spruce stands</a>
+          <a href="#submit">Export saved runs</a>
+        </details>
+      </nav>
+      <div class="progress-box">
+        <strong>Practical tasks</strong>
+        <small id="object-task-status" role="status">○ PCA object challenge</small>
+        <small id="split-task-status" role="status">○ Three-population PCA and DAPC</small>
+        <small id="blast-task-status" role="status">○ Radiata pine BLAST</small>
+        <small id="save-status" role="status">Saved runs stay in this browser.</small>
+      </div>
+    </aside>
+    <main>
+      <section id="measure" class="stage">
+        <p class="eyebrow">00–12 min · Draw the inputs before simulating</p>
+        <h1>Sketch the differentiation metrics</h1>
+        <p>The microsatellite practical used 1 − Hₛ/Hₜ at one locus. This familiar Fₛₜ formula is Nei’s Gₛₜ. The simulator applies it to diversity averaged across loci. Here you can compare it with the other measures before running the full simulation.</p>
+        <h2 class="metric-heading">Differentiation measures</h2>
+        <p>Let <strong>p<sub>a</sub></strong> and <strong>p<sub>b</sub></strong> be the alternate-allele frequencies in the two populations. Their mean is p̄ = (p<sub>a</sub> + p<sub>b</sub>)/2. The sketch uses three probabilities of drawing different alleles.</p>
+        <ul class="metric-inputs">
+          <li><strong>Within populations</strong> Hₛ = p<sub>a</sub>(1 − p<sub>a</sub>) + p<sub>b</sub>(1 − p<sub>b</sub>)</li>
+          <li><strong>From the pooled population</strong> Hₜ = 2p̄(1 − p̄)</li>
+          <li><strong>From different populations</strong> H<sub>b</sub> = p<sub>a</sub>(1 − p<sub>b</sub>) + p<sub>b</sub>(1 − p<sub>a</sub>)</li>
+        </ul>
+        <dl class="metric-list">
+          <div><dt>Hudson Fₛₜ</dt><dd><strong class="metric-formula">Fₛₜ = 1 − H<sub>w</sub>/H<sub>b</sub></strong>H<sub>w</sub> is Hₛ multiplied by 2N/(2N − 1) for N diploid individuals per population. Hudson compares within-population diversity with diversity between populations. The finite-sample correction can give a slightly negative value when frequencies are similar. <a href="https://genome.cshlp.org/content/early/2013/07/16/gr154831113">Bhatia et al. (2013)</a></dd></div>
+          <div><dt>Fₛₜ (Nei’s Gₛₜ)</dt><dd><strong class="metric-formula">Gₛₜ = (Hₜ − Hₛ)/Hₜ</strong>Gₛₜ expresses the within-population diversity deficit as a fraction of pooled diversity.</dd></div>
+          <div><dt>Hedrick’s G′ₛₜ</dt><dd><strong class="metric-formula">G′ₛₜ = Gₛₜ × (1 + Hₛ)/(1 − Hₛ)</strong>For two populations, this divides Gₛₜ by its maximum at the observed Hₛ.</dd></div>
+          <div><dt>Jost’s D</dt><dd><strong class="metric-formula">D = 2(Hₜ − Hₛ)/(1 − Hₛ)</strong>For two equally weighted populations, D measures allelic differentiation using effective allele diversity. It scales the same diversity difference by within-population homozygosity, so its curve can differ from Gₛₜ.</dd></div>
+        </dl>
+        <section class="callout metric-example" aria-labelledby="metric-example-title">
+          <h3 id="metric-example-title">Worked example for one SNP</h3>
+          <p>Sample 100 diploid individuals from <strong>each</strong> of two populations. That gives 200 sampled allele copies per population. Suppose the alternate allele occurs 40 times in sample A and 160 times in sample B. Only Hudson Fₛₜ uses the sample size in this example. In the simulator, the allele frequencies come from the full simulated populations.</p>
+          <div class="table-wrap"><table>
+            <caption>Step 1. Calculate the frequencies and diversity terms</caption>
+            <thead><tr><th>Quantity</th><th>Formula</th><th>With these samples</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Alternate-allele frequencies</th><td>Alternate copies / total copies</td><td>p<sub>A</sub> = 40/200 = 0.20; p<sub>B</sub> = 160/200 = 0.80</td></tr>
+              <tr><th scope="row">Mean frequency p̄</th><td>(p<sub>A</sub> + p<sub>B</sub>)/2</td><td>(0.20 + 0.80)/2 = 0.50</td></tr>
+              <tr><th scope="row">Within populations Hₛ</th><td>p<sub>A</sub>(1 − p<sub>A</sub>) + p<sub>B</sub>(1 − p<sub>B</sub>)</td><td>0.20 × 0.80 + 0.80 × 0.20 = 0.32</td></tr>
+              <tr><th scope="row">Pooled Hₜ</th><td>2p̄(1 − p̄)</td><td>2 × 0.50 × 0.50 = 0.50</td></tr>
+              <tr><th scope="row">Between populations H<sub>b</sub></th><td>p<sub>A</sub>(1 − p<sub>B</sub>) + p<sub>B</sub>(1 − p<sub>A</sub>)</td><td>0.20 × 0.20 + 0.80 × 0.80 = 0.68</td></tr>
+            </tbody>
+          </table></div>
+          <div class="table-wrap"><table>
+            <caption>Step 2. Compare the measures</caption>
+            <thead><tr><th>Measure</th><th>Formula</th><th>With these samples</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Hudson Fₛₜ</th><td>1 − [Hₛ × 2N/(2N − 1)]/H<sub>b</sub></td><td>1 − (0.32 × 200/199)/0.68 ≈ <strong>0.527</strong></td></tr>
+              <tr><th scope="row">Fₛₜ (Nei’s Gₛₜ)</th><td>(Hₜ − Hₛ)/Hₜ</td><td>(0.50 − 0.32)/0.50 = <strong>0.360</strong></td></tr>
+              <tr><th scope="row">Hedrick’s G′ₛₜ</th><td>Gₛₜ × (1 + Hₛ)/(1 − Hₛ)</td><td>0.360 × 1.32/0.68 ≈ <strong>0.699</strong></td></tr>
+              <tr><th scope="row">Jost’s D</th><td>2(Hₜ − Hₛ)/(1 − Hₛ)</td><td>2 × (0.50 − 0.32)/0.68 ≈ <strong>0.529</strong></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <h2 class="metric-heading">Draw and compare</h2>
+        <p>Draw allele-frequency paths for two populations at one SNP. Drag the points up and down. Hover over either plot to read its values. The chart joins your checkpoints with straight lines and recalculates the metrics along the path.</p>
+        <div class="lab metric-sketch">
+          <div class="sketch-charts">
+            <figure><canvas id="sketch-frequencies" role="img" aria-label="Editable allele-frequency paths for populations A and B"></canvas><figcaption class="chart-key" id="sketch-frequency-legend"></figcaption></figure>
+            <figure><canvas id="sketch-metrics" role="img" aria-label="Four differentiation metrics calculated from the sketched paths"></canvas><figcaption class="chart-key" id="sketch-legend"></figcaption></figure>
+          </div>
+          <div class="sketch-actions">
+
+            <button type="button" id="reset-sketch">Reset paths</button>
+            <p class="note">The Hudson correction uses 100 sampled diploid individuals from each population.</p>
+            <p id="sketch-final"></p>
+          </div>
+        </div>
+        <footer><a class="button primary" href="#simulate">Open the simulator →</a></footer>
+      </section>
+
+      <section id="simulate" class="stage" hidden>
+        <p class="eyebrow">17–32 min · Change one setting at a time</p>
+        <h2>Simulate the split</h2>
+        <p>All populations start with the same allele frequencies. Each generation, the model mixes gene pools according to the migration rates, samples allele copies, and applies symmetric mutation. The first plot traces every SNP. Each thin line follows one locus in one population.</p>
+        <div class="lab">
+          <form id="simulation">
+            <div class="controls">
+              <label>Number of populations<input name="populations" type="number" min="2" max="12" value="2" required></label>
+              <label>Individuals per population<input name="n" type="number" min="2" max="10000" value="100" required></label>
+              <label>Starting SNP loci<input name="loci" type="number" min="1" max="5000" value="500" required></label>
+              <label>Generations<input name="generations" type="number" min="0" max="2000" value="200" required></label>
+              <label>Mutation per copy per generation<input name="mutation" type="number" min="0" max="0.5" step="any" value="7e-9" required></label>
+              <label>Random seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
+            </div>
+            <fieldset class="migration-settings" hidden>
+              <legend>Migration per generation</legend>
+              <div class="controls">
+                <label>Migration mode<select name="migrationMode"><option value="overall">Overall rate</option><option value="pairwise">Pairwise rates</option><option value="spatial" selected>Distance-based</option></select></label>
+                <label id="overall-migration">Overall immigration fraction<input name="migration" type="number" min="0" max="1" step="any" value="0" aria-describedby="overall-help" required></label>
+              </div>
+              <p class="note" id="overall-help">The total immigration fraction into each population is split evenly among the other populations. For example, 0.01 means 1% immigration per population.</p>
+              <div id="pairwise-migration" hidden>
+                <p class="note" id="pairwise-help">Each cell is the fraction of the destination’s gene pool drawn from the source. Read rows as destinations and columns as sources. Enter 0.01 for 1%. The remainder comes from the destination itself.</p>
+                <button id="fill-migration" type="button">Fill from overall rate</button>
+                <div class="table-wrap">
+                  <table class="migration-matrix" aria-describedby="pairwise-help">
+                    <caption>Pairwise immigration fractions</caption>
+                    <thead id="migration-head"></thead>
+                    <tbody id="migration-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </fieldset>
+            <section id="landscape" class="landscape-editor" aria-labelledby="landscape-title">
+              <h3 id="landscape-title">Place populations on the map</h3>
+              <p class="note">Choose a stand, then click the map to place it. Drag a population marker to move it. The map shows a fictional 80 × 56 km region. The maximum separation is about 98 km.</p>
+              <div id="distance-controls" class="controls">
+                <label>Maximum incoming migration at zero distance (%)<input name="spatialPeak" type="number" min="0" max="100" step="1" value="1" required></label>
+                <label>Dispersal scale (km)<input name="distanceScale" type="number" min="0.01" max="1000" step="any" value="12" required></label>
+              </div>
+              <p id="distance-help" class="note" role="status"></p>
+              <label class="inline-option"><input id="simple-climate" type="checkbox"> Enable climate and local selection</label>
+              <div id="simple-climate-controls" class="controls" hidden>
+                <label>North-edge growing-season temperature (°C)<input name="northTemp" type="number" min="-10" max="35" step="any" value="8" required></label>
+                <label>South-edge growing-season temperature (°C)<input name="southTemp" type="number" min="-10" max="35" step="any" value="18" required></label>
+                <label>Maximum fitness difference per QTL (%)<input name="selection" type="number" min="0" max="50" step="1" value="6" required><small>0% is neutral. At 6%, two alternate copies can change relative fitness by up to 6%.</small></label>
+              </div>
+              <div id="split-qtl-preview" hidden>
+                <h4>Climate-sensitive QTL and survival</h4>
+                <p class="note">Each SNP below changes survival before reproduction. The alternate allele is favored near its temperature optimum. One copy has half the effect of two. Across loci, survival probabilities multiply. Survivors contribute equally to the breeding pool, and the next generation is sampled at the specified population size.</p>
+                <p class="note">The effect field is a maximum relative fitness difference per QTL. The expected percentage culled is a separate quantity. Track each simulated SNP across generations below to see how its frequency changes.</p>
+                <div class="table-wrap" id="split-qtl-effects"></div>
+              </div>
+              <div class="landscape-toolbar">
+                <label>Selected stand <select id="landscape-destination"></select></label>
+                <button type="button" id="use-map-rates">Use map rates in the simulation</button>
+              </div>
+              <div class="landscape-layout">
+                <canvas id="landscape-map" role="img" aria-label="Stand locations on a north–south temperature gradient"></canvas>
+                <div id="landscape-routes" class="landscape-routes" aria-label="Distance-based migration rates for the selected stand"></div>
+              </div>
+
+              <details><summary>How distance and climate enter the model</summary>
+                <p class="note">For each route, the lab weights migration by exp(−distance / dispersal scale) between population centers and scales it by the maximum incoming fraction divided by the number of other stands.</p>
+                <p class="note">The simulated QTL have individual temperature optima. An alternate allele gives its largest fitness bonus near its optimum. The bonus falls to zero 3 °C away and becomes a disadvantage farther away.</p>
+              </details>
+            </section>
+            <div class="actions">
+              <button class="primary" type="submit">Run simulation</button>
+              <button id="save-run" type="button" disabled>Save run</button>
+              <button id="abort-run" type="button" hidden>Abort run</button>
+              <label class="inline-option"><input id="advance-seed" type="checkbox" checked> Advance seed on rerun</label>
+              <span id="run-status" role="status"></span>
+            </div>
+            <div class="run-progress" id="run-progress" hidden>
+              <label for="simulation-progress">Simulation progress</label>
+              <progress id="simulation-progress" max="100" value="0"></progress>
+              <span id="simulation-percent" aria-hidden="true">0%</span>
+            </div>
+          </form>
+          <div class="chart-toolbar" aria-label="Simulation chart">
+            <button type="button" data-chart="all" aria-pressed="true">All SNPs + highlighted first SNP</button>
+            <button type="button" data-chart="metrics" aria-pressed="false">Differentiation metrics</button>
+            <button type="button" data-chart="diversity" aria-pressed="false">Heterozygosity</button>
+          </div>
+          <div id="chart-area" hidden>
+            <canvas id="chart" role="img"></canvas>
+            <div id="chart-key" class="chart-key"></div>
+            <div id="run-summary"></div>
+            <section id="migration-comparison" class="pair-distance-results" hidden>
+              <h3>What changed when migration was allowed?</h3>
+              <p>Both runs start with the same seed and use the same settings. In the comparison run, migration is zero. Repeat with another seed to see how much the result varies by chance.</p>
+              <label>Compare <select id="migration-metric">
+                <option value="fst">Hudson Fₛₜ</option><option value="gst">Gₛₜ</option>
+                <option value="gstPrime">Hedrick G′ₛₜ</option><option value="jost">Jost’s D</option>
+              </select></label>
+              <canvas id="migration-plot" role="img" aria-label="Differentiation with and without migration"></canvas>
+              <div id="migration-legend" class="chart-key"></div>
+              <p id="migration-reading" class="note"></p>
+            </section>
+            <section id="split-qtl-results" class="pair-distance-results" hidden>
+              <h3>Follow a climate-sensitive SNP</h3>
+              <label>Climate QTL<select id="split-qtl-marker"></select></label>
+              <p id="split-qtl-note" class="note"></p>
+              <canvas id="split-qtl-plot" role="img" aria-label="Allele-frequency trajectories at the selected climate QTL"></canvas>
+              <div id="split-qtl-key" class="chart-key"></div>
+            </section>
+            <section id="pair-distance-results" class="pair-distance-results" aria-labelledby="pair-distance-title">
+              <h3 id="pair-distance-title">Pairwise genetic and geographic distances</h3>
+              <p>Each cell compares two populations. Both genetic heatmaps use all SNPs at the checkpoint selected by the Read generation slider above. The two runs share the seed, mutation rate and other settings. The comparison run sets migration to zero. Geographic distance is measured between population centers at the time of the run.</p>
+              <div class="controls">
+                <label>Genetic measure<select id="pair-metric">
+                  <option value="fst">Hudson Fₛₜ</option>
+                  <option value="gst">Gₛₜ</option>
+                  <option value="gstPrime">Hedrick’s G′ₛₜ</option>
+                  <option value="jost">Jost’s D</option>
+                </select></label>
+              </div>
+              <p id="pair-checkpoint-note" class="note" hidden>For larger runs, the heatmaps use the stored SNP checkpoint nearest to the selected generation.</p>
+              <p class="note" id="pair-reading"></p>
+              <div class="pair-heatmaps" id="pair-heatmaps"></div>
+              <p class="note pair-cell-reading" id="pair-cell-reading"></p>
+            </section>
+          </div>
+        </div>
+        <div class="callout">
+          <h3>Try two controlled comparisons</h3>
+          <ol>
+            <li><strong>How far does gene flow matter?</strong> Place two stands close together. Run once at 1% maximum migration and again at 20%. Keep the seed fixed and compare the curves against their automatic no-migration runs. Move one stand farther away and repeat.</li>
+            <li><strong>Can selection leave a signal despite migration?</strong> Place three stands along the temperature gradient. Enable climate and compare runs with fitness effects of 0 and 6% using the same seed. Predict which QTL is favored in each stand, then inspect the climate-SNP trajectories and the pairwise differentiation.</li>
+          </ol>
+          <p>Uncheck “Advance seed on rerun” for these comparisons.</p>
+        </div>
+        <p class="note">The default rate, 7 × 10⁻⁹, is an experimental estimate from <i>Arabidopsis thaliana</i> used here as a plant-scale benchmark. <a href="https://pubmed.ncbi.nlm.nih.gov/20044577/">Ossowski et al. (2010)</a></p>
+        <details class="spruce-map-reference">
+          <summary>Show the real spruce sampling map in Czechia</summary>
+          <figure>
+            <img src="figures/spruce-01.png" alt="Czechia locator and a close-up of the northern spruce sampling area" loading="lazy">
+            <figcaption>The SNP samples come from northern Czechia. The clickable simulation above uses a fictional landscape. <a href="https://rczechia.jla-data.net">Boundaries from RCzechia</a></figcaption>
+          </figure>
+        </details>
+        <footer><a href="#measure">← Metric sketch</a><a class="button primary" href="#ordinate">Start the PCA challenge →</a></footer>
+      </section>
+
+      <section id="ordinate" class="stage" hidden>
+        <p class="eyebrow">32–42 min · Start with a point cloud</p>
+        <h2>PCA object challenge</h2>
+        <h3>PCA rotates the axes, then you pick a view</h3>
+        <p>Imagine one point per individual and one axis per measurement. PCA moves the origin to the average individual and finds new, perpendicular axes. PC1 points along the direction with the largest spread. PC2 captures the largest remaining spread at a right angle to PC1. Keeping PC1 and PC2 gives the two-dimensional projection that preserves the most total variance.</p>
+        <div class="lab pca-demo">
+          <div class="game-heading">
+            <h4 id="pca-round">Practice · Teapot</h4>
+            <progress id="pca-round-progress" aria-label="Forestry challenges completed" max="5" value="0"></progress>
+          </div>
+          <div class="demo-controls">
+            <label>Rotate about X <input id="pca-tilt" type="range" min="-90" max="90" value="0"></label>
+            <label>Rotate about Y <input id="pca-turn" type="range" min="-180" max="180" value="0"></label>
+            <label>Rotate about Z <input id="pca-roll" type="range" min="-180" max="180" value="0"></label>
+          </div>
+          <figure class="pca-view"><canvas id="pca-3d" role="img" aria-label="Rotatable three-dimensional point cloud"></canvas><figcaption>Drag to rotate, or use the sliders.</figcaption></figure>
+          <div class="plot-reading" id="practice-reading">
+            <span>Alignment score <strong id="practice-live-score"></strong></span>
+            <span>Variance retained <strong id="practice-live-variance"></strong></span>
+          </div>
+          <div class="plot-reading" id="alignment-result" hidden>
+            <span>Variance retained <strong id="view-variance"></strong></span>
+            <span>Alignment score <strong id="alignment-score"></strong></span>
+          </div>
+          <div class="game-actions">
+            <button type="button" class="primary" id="check-pca">Check alignment</button>
+            <button type="button" id="start-pca-challenges" hidden>Start the five challenges</button>
+            <a class="button primary" href="#iris" id="pca-next-chapter" hidden>Continue to Iris PCA →</a>
+          </div>
+          <p id="pca-game-status" class="game-status" role="status">Rotate toward the most spread-out view, then check your alignment.</p>
+        </div>
+        <p>Use the teapot’s live score and variance retained to practice. Click <strong>Check alignment</strong> to report this view and open the challenges. For the five forestry objects, both values appear after you check. Score 80 or higher on each object to tick off the PCA object challenge. At the best alignment, the screen lies in the PC1–PC2 plane and the remaining variation along PC3 drops out of view.</p>
+
+        <footer><a href="#simulate">← Simulator</a><a class="button primary" href="#iris">Continue to Iris PCA →</a></footer>
+      </section>
+
+      <section id="iris" class="stage" hidden>
+        <p class="eyebrow">42–53 min · From shapes to measurements</p>
+        <h2>PCA on Iris</h2>
+        <p>Look at the three outer, spreading parts of each flower. These are the sepals, also called <em>falls</em>. The inner, upright parts are the petals, or <em>standards</em>. Edgar Anderson’s Iris data records the length and width of both parts in centimetres for 50 flowers of each species. <a href="https://plants.ces.ncsu.edu/plants/iris/">NC State Extension · Iris</a> · <a href="https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/iris.html">R · Anderson’s Iris data</a></p>
+        <div class="iris-species">
+          <figure>
+            <img src="figures/iris/setosa.jpg" alt="Purple Iris setosa flower with broad outer falls" loading="lazy">
+            <figcaption><strong><i>Iris setosa</i></strong><br>Its measured petals are much shorter than those of the other two species in this dataset. <a href="https://commons.wikimedia.org/wiki/File:Wild_iris_flower_iris_setosa.jpg">U.S. Fish and Wildlife Service · public domain</a></figcaption>
+          </figure>
+          <figure>
+            <img src="figures/iris/versicolor.jpg" alt="Blue-purple Iris versicolor flower" loading="lazy">
+            <figcaption><strong><i>Iris versicolor</i></strong><br>Its petal sizes are intermediate and overlap with <i>I. virginica</i>. <a href="https://commons.wikimedia.org/wiki/File:Iris_versicolor_FWS.jpg">U.S. Fish and Wildlife Service · public domain</a></figcaption>
+          </figure>
+          <figure>
+            <img src="figures/iris/virginica.jpg" alt="Pale purple Iris virginica flower with yellow markings on the falls" loading="lazy">
+            <figcaption><strong><i>Iris virginica</i></strong><br>It generally has the longest petals in the dataset. <a href="https://commons.wikimedia.org/wiki/File:Iris_virginica_-_Blue_Flag_Iris.jpg">Fritzflohrreynolds</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · resized</figcaption>
+          </figure>
+        </div>
+        <p>Drag the point cloud to rotate three standardized flower measurements. The sliders offer the same controls. The arrows show the original measurement axes. Click Run PCA to watch your view turn toward the axes that capture the most variation in these same 120 flowers. In the fitted view, each arrow shows how an original measurement loads onto the displayed axes. The LDA exercise subsequently uses all four measurements.</p>
+        <div class="lab iris-demo">
+          <canvas class="rotatable" id="iris-pca" role="img" aria-label="Iris principal component scores by species"></canvas>
+          <div class="chart-toolbar"><button type="button" class="primary" id="iris-fit">Run PCA</button><button type="button" id="iris-raw" hidden>Back to measurements</button></div>
+          <div class="chart-toolbar" id="iris-pc-controls" aria-label="Iris principal axes" hidden>
+            <button type="button" data-iris-pcs="0,1" aria-pressed="true">PC1 vs PC2</button>
+            <button type="button" data-iris-pcs="1,2" aria-pressed="false">PC2 vs PC3</button>
+            <button type="button" data-iris-pcs="0,2" aria-pressed="false">PC1 vs PC3</button>
+          </div>
+          <div class="iris-controls">
+            <label>Color the reference flowers by
+              <select id="iris-color-mode">
+                <option value="species">Known species</option>
+                <option value="none">No labels</option>
+                <option value="clusters">K-means clusters</option>
+              </select>
+            </label>
+            <label id="iris-k-control" hidden>Number of clusters
+              <select id="iris-k"><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+            </label>
+          </div>
+          <div id="iris-angle-controls" class="demo-controls"><label>Rotate about X<input id="iris-x" type="range" min="-180" max="180" value="0"></label><label>Rotate about Y<input id="iris-y" type="range" min="-180" max="180" value="25"></label></div>
+          <p class="note iris-chart-note" id="iris-mode-note"></p>
+          <div class="table-wrap" id="iris-loadings"></div>
+        </div>
+        <p><strong>Scores</strong> are the coordinates of the flowers in the plot. <strong>Loadings</strong> are the weights of the original measurements on each axis. A large absolute loading means a measurement contributes strongly to that axis. Opposite signs express a contrast. Flipping the sign of a whole axis gives the same PCA viewed in a mirror.</p>
+
+        <p>Switch between known species and k-means clusters to see where the groups agree or overlap. In the next chapter, LDA uses the species labels to train a classifier for the withheld flowers.</p>
+        <footer><a href="#ordinate">← PCA object challenge</a><a class="button primary" href="#lda">Classify Iris with LDA →</a></footer>
+      </section>
+
+      <section id="lda" class="stage" hidden>
+        <p class="eyebrow">53–65 min · Predict species from flower measurements</p>
+        <h2>Classify Iris with LDA and DAPC</h2>
+        <p>Linear discriminant analysis (LDA) starts with known species labels. It finds axes that separate the species centers relative to the spread within each species. With three species, there are at most two discriminant axes, LD1 and LD2. PCA axes capture overall variation. LDA axes emphasize variation that helps distinguish the groups.</p>
+        <p>Here LDA fits the four flower measurements from the same 120 reference flowers used in Iris PCA. Filled diamonds mark the average position of each species. The model assumes a shared within-species covariance and gives each species equal prior weight. With these settings, its prediction is the nearest species center on the two discriminant axes.</p>
+        <div class="lab iris-demo">
+          <div class="lda-exercise">
+            <figure class="lda-plot">
+              <canvas id="iris-lda" role="img" aria-label="Iris reference flowers on two linear discriminant axes"></canvas>
+              <figcaption>Open circle = unknown flower. Filled diamonds mark the species centers.</figcaption>
+            </figure>
+            <div class="iris-unknowns">
+              <h4>Classify 10 unknown flowers</h4>
+              <p>Choose the most likely species for the open circle.</p>
+              <progress id="iris-batch-progress" aria-label="Flowers classified in this batch" max="10" value="0" hidden></progress>
+              <p id="iris-batch-status" role="status"></p>
+              <button type="button" class="primary" id="iris-start-batch">Start a batch of 10</button>
+              <div id="iris-guess" hidden>
+                <div class="iris-choices" aria-label="Choose a species">
+                  <button type="button" data-iris-guess="setosa" aria-keyshortcuts="1">Setosa <kbd>1</kbd></button>
+                  <button type="button" data-iris-guess="versicolor" aria-keyshortcuts="2">Versicolor <kbd>2</kbd></button>
+                  <button type="button" data-iris-guess="virginica" aria-keyshortcuts="3">Virginica <kbd>3</kbd></button>
+                </div>
+                <button type="button" id="iris-model-guess">Show LDA’s guess</button>
+                <p id="iris-model-feedback" role="status"></p>
+                <details><summary>Flower measurements</summary><p id="iris-measurements"></p></details>
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap" id="iris-batch-results" hidden></div>
+        </div>
+        <h3>DAPC separates groups you already know</h3>
+        <p>The Iris LDA used four flower measurements directly. In a SNP study, there can be more loci than individuals, so LDA on the original variables can be underdetermined. DAPC first runs PCA, then fits the same kind of discriminant analysis to a smaller set of PC scores and known groups. Its discriminant axes favor separation <em>between</em> group centers relative to spread <em>within</em> groups. Two groups allow one discriminant axis. Three groups allow up to two, if enough PCs are retained.</p>
+        <ol class="method-steps">
+          <li><strong>Set the test set aside.</strong> Split off individuals from each group. To predict new sites, split by site.</li>
+          <li><strong>Tune the number of PCs inside training.</strong> For each candidate, refit preprocessing, PCA loadings, and the discriminant model inside each training fold. Project the validation fold using that fit. Compare validation accuracy across the folds. A tie favors the smaller model in these examples.</li>
+          <li><strong>Fit once more and evaluate once.</strong> Refit with the chosen PC count on all training individuals. Use that model to project and classify the untouched test individuals. Report test accuracy and the confusion matrix.</li>
+        </ol>
+        <p>The PCA loadings are learned from the training measurements. The discriminant coefficients are learned from their PC scores and labels. The tuning decision is how many PCs to retain. Too few can lose information that distinguishes species. Too many can fit noise in the training flowers. Choose the highest validation accuracy, favoring fewer PCs in a tie, and check the choice against the held-out flowers only at the end.</p>
+        <div class="lab dapc-example">
+          <div class="chart-toolbar"><button type="button" class="primary" id="iris-dapc-optimize">Optimize the number of PCs</button></div>
+          <div id="dapc-validation" role="status"></div>
+        </div>
+        <p class="note">The Iris example fits PCA within each training fold. <a href="https://link.springer.com/article/10.1186/1471-2156-11-94">Jombart et al. (2010)</a></p>
+
+        <footer><a href="#iris">← Iris PCA</a><a class="button primary" href="#split-ordination">Try PCA and DAPC on your simulated populations →</a></footer>
+      </section>
+
+      <section id="split-ordination" class="stage" hidden>
+        <p class="eyebrow">Chapter 2 · Required practical task</p>
+        <h2>Try PCA and DAPC on your simulated populations</h2>
+        <div class="callout">
+          <h3>Can you make two neighbors and one outlier?</h3>
+          <p>Simulate exactly three populations. Aim for A and B to be close together in PCA, with C farther away. Then see whether DAPC can recognize individuals from C using their SNPs.</p>
+          <ul>
+            <li><strong>PCA:</strong> In the PC1–PC2 plot, C must be at least 1.5 times as far from each of A and B as A and B are from each other. Distances are measured between population centers.</li>
+            <li><strong>DAPC:</strong> At least 80% of sampled C individuals must be assigned to C when they are left out of the fit during cross-validation.</li>
+          </ul>
+          <p>Compare the methods. PCA sees genotypes alone, while DAPC knows the training populations. Look at where A and B overlap in each plot.</p>
+        </div>
+        <div class="lab breeding-lab">
+          <p id="split-run-reading" role="status">Run the split simulation to load your populations.</p>
+          <a class="button" href="#simulate">Set up the split simulation</a>
+          <div class="controls" id="split-ordination-controls" hidden>
+            <label for="split-ordination-generation">Read generation <output id="split-ordination-generation-value"></output>
+              <input id="split-ordination-generation" type="range" min="0" step="1">
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" data-split-ordination="pca" disabled>Run PCA</button>
+            <button type="button" data-split-ordination="dapc" disabled>Run DAPC</button>
+          </div>
+          <p id="split-task-reading" role="status"></p>
+          <div class="split-ordination-plots">
+            <div><p id="split-ordination-pca-status" class="note" role="status"></p><canvas id="split-ordination-pca" role="img" aria-label="PCA of sampled individuals" hidden></canvas></div>
+            <div><p id="split-ordination-dapc-status" class="note" role="status"></p><canvas id="split-ordination-dapc" role="img" aria-label="DAPC of sampled individuals" hidden></canvas>
+              <figure id="split-dapc-tuning" class="split-dapc-tuning" hidden>
+                <figcaption>Validation accuracy by number of PCs</figcaption>
+                <div id="split-dapc-tuning-bars"></div>
+              </figure>
+            </div>
+          </div>
+        </div>
+        <footer><a href="#lda">← Iris LDA and DAPC</a><a class="button primary" href="#dapc">Explore the Czech spruce study →</a></footer>
+      </section>
+
+      <section id="dapc" class="stage" hidden>
+        <p class="eyebrow">Chapter 3 · Published Norway spruce study</p>
+        <h2>Czech spruce ecotypes</h2>
+        <p>Korecký and colleagues sampled 450 trees from three elevation classes. After filtering, they analyzed 1,916 SNPs in 446 successfully genotyped trees. <a href="https://doi.org/10.1038/s41598-021-02545-z">Korecký et al. (2021)</a></p>
+        <details class="spruce-pipeline" open>
+          <summary>Start with the two input files</summary>
+          <p>One file records the SNP genotypes. The other tells us where the trees grew and which subgroup they belong to. We join them by tree ID, so the two files can list the trees in different orders.</p>
+          <div class="table-wrap">
+            <table>
+              <caption><code>10_60DP.vcf</code> · five SNPs and six trees</caption>
+              <thead><tr><th>SNP ID</th><th>Reference</th><th>Alternate</th><th>sm_201</th><th>sm_202</th><th>sm_1</th><th>sm_10</th><th>sm_401</th><th>sm_482</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">S6_824208761</th><td>C</td><td>T</td><td>0/0</td><td>0/0</td><td>0/0</td><td>0/1</td><td>0/1</td><td>0/0</td></tr>
+                <tr><th scope="row">S5_337381880</th><td>A</td><td>T</td><td>0/1</td><td>0/1</td><td>0/0</td><td>0/0</td><td>0/0</td><td>0/0</td></tr>
+                <tr><th scope="row">S5_44050441</th><td>A</td><td>T</td><td>0/0</td><td>0/0</td><td>0/1</td><td>0/0</td><td>0/1</td><td>0/0</td></tr>
+                <tr><th scope="row">S6_1240294256</th><td>G</td><td>C</td><td>0/0</td><td>0/1</td><td>0/0</td><td>0/0</td><td>0/1</td><td>0/1</td></tr>
+                <tr><th scope="row">S4_833268694</th><td>C</td><td>A</td><td>0/0</td><td>0/1</td><td>0/0</td><td>0/0</td><td>0/1</td><td>0/1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Each row is a SNP and each tree has one genotype per SNP. At the first SNP, <code>0/0</code> means C/C and <code>0/1</code> means C/T. For PCA and DAPC, R converts these calls to 0 or 1 T copies. A <code>1/1</code> call would contribute 2 T copies. Missing calls are represented by <code>NA</code> in R.</p>
+          <div class="table-wrap">
+            <table>
+              <caption><code>eco_ext.txt</code> (selected columns, rounded for display)</caption>
+              <thead><tr><th>Tree ID</th><th>Subgroup</th><th>Latitude (°N)</th><th>Longitude (°E)</th><th>Elevation (m)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">sm_201</th><td>low</td><td>50.8827</td><td>14.3924</td><td>321</td></tr>
+                <tr><th scope="row">sm_202</th><td>low</td><td>50.8827</td><td>14.3926</td><td>330</td></tr>
+                <tr><th scope="row">sm_1</th><td>medium</td><td>50.7822</td><td>15.2497</td><td>729</td></tr>
+                <tr><th scope="row">sm_10</th><td>medium</td><td>50.7836</td><td>15.2466</td><td>702</td></tr>
+                <tr><th scope="row">sm_401</th><td>high</td><td>50.7651</td><td>15.5075</td><td>1027</td></tr>
+                <tr><th scope="row">sm_482</th><td>high_2</td><td>50.7329</td><td>15.7624</td><td>1130</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details class="spruce-pipeline">
+          <summary>Follow the R pipeline from files to plots</summary>
+          <p>Run this from the tutorial folder with the <code>vcfR</code> and <code>adegenet</code> packages installed. Set <code>data_dir</code> to the folder containing the two course input files. This short example fits both plots using all trees. The validation example below fits on training trees and assesses predictions separately.</p>
+          <pre><code id="spruce-r-example"># Load the plotting and SNP-filtering helpers from the tutorial folder.
+source("ordination.R")
+data_dir &lt;- "path/to/cviceni_genetika_5"
+
+# 1. Read the two files.
+#    The VCF has one row per SNP. The metadata has one row per tree.
+vcf      &lt;- vcfR::read.vcfR(file.path(data_dir, "10_60DP.vcf"), verbose = FALSE)
+meta     &lt;- read.table(file.path(data_dir, "eco_ext.txt"), header = TRUE, row.names = 1)
+
+# Put metadata in the same order as the VCF samples by matching their IDs.
+# The first column in vcf@gt describes the genotype format, so skip it.
+tree_ids &lt;- colnames(vcf@gt)[-1]
+tree_row &lt;- match(tree_ids, meta[[1]])
+group    &lt;- factor(meta$subgroup[tree_row])
+
+# 2. Keep SNPs with one reference and one alternate nucleotide.
+#    Extract just the genotype (GT), then transpose so trees are rows.
+is_snp   &lt;- grepl("^[ACGT]$", vcf@fix[, "REF"]) &amp;
+            grepl("^[ACGT]$", vcf@fix[, "ALT"])
+gt       &lt;- t(vcfR::extract.gt(vcf[is_snp, ], element = "GT"))
+
+# Count alternate copies. For the C/T SNP above, C/C = 0, C/T = 1, T/T = 2.
+# A slash or a vertical bar gives the same count in either allele order.
+copies   &lt;- c("0/0" = 0, "0/1" = 1, "1/0" = 1, "1/1" = 2,
+             "0|0" = 0, "0|1" = 1, "1|0" = 1, "1|1" = 2)
+dosage   &lt;- matrix(copies[gt], nrow = nrow(gt), dimnames = dimnames(gt))
+
+# Drop constant SNPs and SNPs with more than 20% missing calls.
+# Fill the remaining gaps with the mean dosage at that SNP.
+geno     &lt;- snp_matrix(dosage, seq_len(nrow(dosage)))
+geno[1:4, 1:5]    # Look at a few trees and SNPs in the resulting matrix.
+
+# 3. Fit PCA to the genotypes. Add subgroup colors only when plotting.
+colors   &lt;- group_colors(group)
+pca      &lt;- prcomp(geno, center = TRUE)
+plot(pca$x[, 1:2], col = colors[as.character(group)], pch = 19,
+     xlab = "PC1", ylab = "PC2")
+legend("topright", levels(group), col = colors, pch = 19)
+
+# 4. Give DAPC the same genotypes plus the known subgroup of each tree.
+#    Keep 30 PCs for this illustration and plot the first two discriminant axes.
+dapc_fit &lt;- adegenet::dapc(geno, group, n.pca = 30, n.da = 2)
+plot(dapc_fit$ind.coord[, 1:2], col = colors[as.character(group)], pch = 19,
+     xlab = "LD1", ylab = "LD2")
+legend("topright", levels(group), col = colors, pch = 19)</code></pre>
+          <p><a href="../SNP_teaching.R">Full course script</a> · <a href="../ordination.R">Shared R helpers</a></p>
+        </details>
+        <h3>1. Locate the stands</h3>
+        <figure class="spruce-study-figure"><img src="figures/spruce-01.png" alt="Sampling locations in northern Czechia"><figcaption>Low elevation in Bohemian Switzerland, middle elevation in the Jizera Mountains, high elevation in the Giant Mountains. Colors mark sampled subgroups. The map legend gives the observed elevation range of each subgroup.</figcaption></figure>
+        <figure class="spruce-study-figure"><img src="figures/spruce-elevation.png" alt="Sampling elevation against longitude, colored by Czech spruce subgroup"><figcaption>Each dot is a tree. The upper axis gives approximate east–west distance from the westernmost sample. The sites farther east are also higher in these samples. Geography and elevation vary together in these samples.</figcaption></figure>
+        <h3>2. Explore genetic PCA</h3>
+        <figure class="spruce-study-figure"><img src="figures/spruce-02.png" alt="PCA of spruce SNP dosages"><figcaption>PCA starts with genotypes alone. Ellipses show the central 68% expected under a bivariate normal approximation for each group. They describe the spread of trees, so overlapping ellipses indicate overlapping genotype scores. Read the percentage of total variation on each axis.</figcaption></figure>
+        <h3>3. Compare with DAPC</h3>
+        <p>The paper used adegenet’s <code>optim.a.score()</code> and retained 37 PCs. The A-score compares separation for real labels with separation achievable after randomizing the labels. The lesson’s separate holdout fit below chooses among 2, 10 and 30 PCs by training cross-validation.</p>
+        <figure class="spruce-study-figure"><img src="figures/spruce-dapc-full.png" alt="All spruce samples on fitted discriminant axes"><figcaption>Descriptive DAPC of all trees after choosing the number of PCs. Ellipses summarize the spread of trees along the discriminant axes, using the same convention as the PCA. The holdout table below answers a separate question about prediction on unseen trees.</figcaption></figure>
+        <div class="lab dapc-example" id="spruce-dapc-validation"></div>
+        <footer><a href="#split-ordination">← Simulated populations</a><a class="button primary" href="#breeding-gwas">Start the breeding GWAS →</a></footer>
+      </section>
+
+      <section id="breeding-gwas" class="stage" hidden>
+        <p class="eyebrow">Chapter 4 · Simulated breeding trial</p>
+        <h2>Find markers linked to height and resistance</h2>
+        <p>Cross two parents within each of 48 families and raise their offspring in a common trial. You choose how many offspring to genotype at 1,200 markers on three simulated chromosomes. The default is 576 offspring, or 12 per family. The offspring inherit chromosome segments from their parents. Only four SNPs immediately flanking each QTL are deliberately correlated with its allele in the founders. Shared ancestry can still produce associations farther away. Marker positions are shown in centimorgans (cM), a measure of genetic distance based on recombination.</p>
+
+        <div class="lab breeding-lab">
+          <h3>1. Choose a trait and generate the trial</h3>
+          <div class="controls">
+            <label>Experiment<select id="breeding-trait"><option value="height">Height · many small effects</option><option value="resistance">Resistance score · two major genes</option></select></label>
+            <label>Total offspring<input id="breeding-offspring" type="number" min="96" max="2400" step="1" value="576" required><small>Distributed as evenly as possible across 48 families.</small></label>
+            <label>Trial seed<input id="breeding-seed" type="number" min="0" max="4294967295" value="42" step="1"></label>
+          </div>
+          <button type="button" id="breeding-generate">Generate trial</button>
+          <p id="breeding-trial-status" class="note" role="status"></p>
+
+          <h3>2. Scan the genome</h3>
+          <p>Repeat the marker test across all three chromosomes. Start by comparing offspring within families. Then run the unadjusted scan to see how many additional peaks appear. A peak that shrinks after adjustment may partly reflect shared ancestry or family differences. Scan height and resistance with the same seed to compare their genetic architectures.</p>
+          <div class="controls">
+            <label>Control for structure<select id="breeding-model">
+              <option value="none">Unadjusted</option><option value="source">Compare within breeding sources</option><option value="family" selected>Compare siblings within families</option>
+            </select></label>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" id="breeding-scan">Run genome-wide scan</button>
+            <label class="inline-option"><input id="breeding-reveal" type="checkbox" disabled> Reveal simulated QTL</label>
+          </div>
+          <p id="breeding-scan-status" class="note" role="status"></p>
+          <div id="breeding-results" hidden>
+            <canvas id="breeding-manhattan" role="img" aria-label="Marker association scores along three chromosomes"></canvas>
+            <div id="breeding-hits"></div>
+            <p id="breeding-truth" class="note" hidden></p>
+            <h3>3. Inspect a marker from your scan</h3>
+            <p>Click a point on the genome plot, or choose its position below. Each dot is one offspring. The boxes summarize the middle half of observed values for 0, 1 or 2 alternate copies. The line inside each box marks the median. Whiskers extend to observations within 1.5 box widths of the quartiles. The solid gold line shows the scan’s fitted mean trait for each dosage.</p>
+            <label>Scanned marker<select id="breeding-marker"></select></label>
+            <canvas id="breeding-marker-plot" role="img" aria-label="Trait by SNP genotype and breeding source"></canvas>
+            <div class="chart-key" id="breeding-source-key"></div>
+            <p id="breeding-marker-model" class="note" role="status"></p>
+            <p>With source or family adjustment, the fit subtracts each group’s average from <strong>both</strong> the genotype and trait before estimating the slope. The test then uses differences among trees within the same group. The boxes still show the original measurements. In adjusted scans, the dashed line shows the unadjusted fit for comparison. A smaller p-value means the estimated slope is large relative to its uncertainty.</p>
+          </div>
+        </div>
+        <footer><a href="#dapc">← Czech spruce study</a><a class="button primary" href="#radiata-blast">Identify a marker with BLAST →</a></footer>
+      </section>
+
+      <section id="radiata-blast" class="stage" hidden>
+        <p class="eyebrow">Chapter 4 · Part 2 · Sequence identification</p>
+        <h2>Investigate a GWAS hit from a new SNP chip</h2>
+        <div class="lab breeding-lab">
+          <p>Imagine your breeding team genotyped a <strong><i>Pinus radiata</i></strong> trial with a new SNP chip. Your GWAS found one marker associated with the trait. The chip gives you 240 bases around the SNP, but you do not know which gene or genomic region it tags. Use nucleotide BLAST to investigate.</p>
+          <p class="note">This GWAS hit is hypothetical. Your query is based on a real radiata pine sequence. <a href="https://doi.org/10.3390/f13020176">Real-world example: the NZPRAD02 chip</a></p>
+          <button type="button" class="primary" id="blast-start">Start investigation</button>
+          <div id="blast-run" hidden>
+            <label for="blast-sequence">Your sequence</label>
+            <textarea id="blast-sequence" class="blast-sequence" rows="4" readonly spellcheck="false"></textarea>
+            <div class="actions">
+              <button type="button" id="blast-copy">Copy sequence</button>
+              <a class="button primary" href="https://blast.ncbi.nlm.nih.gov/Blast.cgi?PAGE_TYPE=BlastSearch&amp;PROGRAM=blastn" target="_blank" rel="noopener">Open NCBI nucleotide BLAST</a>
+            </div>
+            <p id="blast-copy-status" class="note" role="status"></p>
+            <ol>
+              <li>Paste the sequence into the query box. Use a nucleotide database that includes GenBank records, and run the search.</li>
+              <li>Look for a hit with high query coverage, high percent identity, and a low E-value. Coverage tells you how much of your fragment aligned. Identity tells you how many aligned bases match. A short perfect hit can be less informative than a near-perfect hit across the whole fragment.</li>
+              <li>Record a hit’s accession, species, and gene annotation. Check whether other pine species or related genes have similarly strong matches. Open an alignment to locate the mismatches. Do the hits point to a particular gene or only to a gene family? A match can suggest what region the SNP tags. The association alone cannot establish that the SNP changes the trait.</li>
+            </ol>
+            <form id="blast-task-form">
+              <label for="blast-function">Gene name or likely function from your hit</label>
+              <input id="blast-function" name="annotation" type="text" required autocomplete="off" placeholder="Gene symbol, protein name or short annotation">
+              <button type="submit">Record annotation and tick off task</button>
+              <p class="note">Paste or type the description you found. A gene symbol, gene family, protein function, or “uncharacterized protein” is enough if that is what the hit supports.</p>
+              <p id="blast-task-feedback" class="note" role="status"></p>
+            </form>
+            <details id="blast-answer"><summary>Reveal the source record</summary><p id="blast-answer-description"></p><a id="blast-record" target="_blank" rel="noopener">Open source record at NCBI</a></details>
+          </div>
+        </div>
+        <footer><a href="#breeding-gwas">← Breeding GWAS</a><a class="button primary" href="#postglacial">Start the postglacial spruce lab →</a></footer>
+      </section>
+
+      <section id="postglacial" class="stage" hidden>
+        <p class="eyebrow">Chapter 5 · Simulated Norway spruce</p>
+        <h2>Postglacial spruce lab</h2>
+        <p>Start with identical allele frequencies across stands. Let drift, migration, mutation and local selection act over hundreds of generations. Then sample trees from the resulting stands and run the four analyses on your own dataset.</p>
+        <p class="note">The default 240 generations represent 12,000 years at 50 years per generation. These are adjustable teaching assumptions. Norway spruce recolonization involved multiple routes and varied substantially by region. The simulation starts the stands together. <a href="https://doi.org/10.1111/nph.18480">Postglacial spruce contact zone</a> · <a href="https://www.nature.com/articles/s41467-022-28976-4">Ancient DNA evidence</a></p>
+
+        <div class="lab post-lab">
+          <h3>1. Evolve the stands</h3>
+          <p class="note">The simulated landscape is cooler toward the north and at higher elevations. The eastern side has greater seasonal temperature swings, and the higher terrain receives more precipitation. Gene flow declines with distance. Three QTL respond to temperature and three respond to precipitation. Selection acts on standing variation, and mutation can add or restore alternate alleles.</p>
+          <form id="post-form">
+            <div class="controls">
+              <label>Stands<input name="populations" type="number" min="4" max="60" value="30" required></label>
+              <label>Effective diploid size per stand<input name="n" type="number" min="20" max="1000" value="160" required></label>
+              <label>Trees sampled per stand<input name="sample" type="number" min="5" max="40" value="25" required></label>
+              <label>SNPs<input name="loci" type="number" min="30" max="600" value="240" required></label>
+              <label>Historical generations<input name="generations" type="number" min="0" max="500" value="240" required></label>
+              <label>Years per generation<input name="years" type="number" min="1" max="150" value="50" required></label>
+              <label>Maximum selection coefficient<input name="selection" type="number" min="0" max="0.5" step="any" value="0.025" required></label>
+              <label>Mutation per copy per generation<input name="mutation" type="number" min="0" max="0.1" step="any" value="7e-9" required></label>
+              <label>Maximum migration fraction<input name="migration" type="number" min="0" max="1" step="any" value="0.015" required></label>
+              <label>Seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
+            </div>
+            <div class="actions"><button type="submit" class="primary">Run historical simulation</button><button type="button" id="post-abort" hidden>Abort run</button></div>
+          </form>
+          <div class="controls">
+            <label>Map layer<select id="post-layer"></select></label>
+            <label>Inspect a stand<select id="post-map-stand"></select></label>
+          </div>
+          <div class="actions"><button type="button" id="post-reroll">Reroll landscape and stands</button></div>
+          <canvas id="post-map" role="img" aria-label="Simulated landscape raster and stand locations"></canvas>
+          <p class="note" id="post-map-key"></p>
+          <h4>Climate PCA of the stands</h4>
+          <p>Each numbered point is a stand. PCA uses the six standardized BIO variables. Switch between raster layers to see why some variables are correlated. The maps and climate PCA preview the current seed. Run the simulation again after rerolling to apply the new landscape to the genetic analyses.</p>
+          <canvas id="post-climate-pca" role="img" aria-label="Principal components of simulated stand climates"></canvas>
+          <p class="note">The region spans 800 × 560 km. These synthetic layers use <a href="https://www.worldclim.org/data/bioclim.html">WorldClim-style summaries</a> of simulated monthly temperatures and precipitation. The genetic experiment uses growing-season temperature and precipitation for selection and offset.</p><progress id="post-progress" aria-label="Historical simulation progress" max="100" value="0" hidden></progress>
+          <p id="post-status" role="status"></p>
+        </div>
+
+        <div class="lab post-lab">
+          <h3>2. Analyze your sample</h3>
+          <p class="note">Each PCA or DAPC point is a sampled tree. DAPC uses stand labels, chooses the PC count by cross-validation, then fits and plots all sampled trees. Each RDA point is a stand. Its response is the set of allele frequencies in that stand, and its predictors are the stand’s temperature and precipitation. The climate SNP scan tests whether allele frequencies covary with temperature or precipitation across stands. Each stand contributes one observation. Nearby stands can share ancestry, so treat hits as exploratory associations.</p>
+          <div class="controls">
+            <label>Highlight a stand<select id="post-analysis-stand"><option value="">All stands</option></select></label>
+            <label>Climate SNP scan predictor<select id="post-climate-predictor"><option value="temperature">Growing-season temperature</option><option value="precipitation">Growing-season precipitation</option></select></label>
+            <label>RDA marker set<select id="post-rda-markers"><option value="all">All simulated SNPs</option><option value="qtl">Known simulated QTL only</option></select></label>
+          </div>
+          <div class="actions" aria-label="Run an analysis">
+            <button type="button" data-post-analysis="pca" disabled>Run PCA</button><button type="button" data-post-analysis="dapc" disabled>Optimize and run DAPC</button>
+            <button type="button" data-post-analysis="rda" disabled>Run RDA</button><button type="button" data-post-analysis="climate" disabled>Scan climate SNPs</button>
+          </div>
+          <p id="post-analysis-status" role="status"></p>
+          <canvas id="post-plot" role="img" aria-label="Results from the selected spruce analysis" hidden></canvas>
+          <p id="post-point-reading" class="note"></p>
+          <div id="post-analysis-table" class="table-wrap"></div>
+        </div>
+
+        <div class="lab post-lab">
+          <h3>3. Change the climate and calculate offset</h3>
+          <p>Climate offset is the distance between present and future temperature and precipitation after each variable is scaled by its standard deviation among present-day stands. Genomic offset is the root-mean-square change in allele frequencies fitted by the climate RDA. For a fitted shift of 0.02 at every locus, the genomic offset is 0.02, or two allele-frequency percentage points.</p>
+          <p>The scenario ramps warming and drying linearly over the chosen horizon. A north–south difference in warming lets you compare stands. The genomic offset describes how far the fitted frequencies move under the scenario. It uses present-day associations that may combine climate and population history. <a href="https://doi.org/10.1093/molbev/msad140">Gain et al. (2023)</a></p>
+          <form id="post-future-form">
+            <div class="controls">
+              <label>Horizon (years)<input name="years" type="number" min="1" max="500" value="80" required></label>
+              <label>Southern warming (°C)<input name="warm" type="number" min="0" max="15" step="any" value="2" required></label>
+              <label>Additional northern warming (°C)<input name="north" type="number" min="0" max="10" step="any" value="1" required></label>
+              <label>Growing-season precipitation loss (mm)<input name="dry" type="number" min="0" max="200" step="any" value="70" required></label>
+              <label>Markers for genomic offset<select name="markers"><option value="all">All simulated SNPs</option><option value="qtl">Known simulated QTL</option></select></label>
+            </div>
+            <div class="actions"><button type="submit" class="primary" id="post-project" disabled>Project climate and offsets</button></div>
+          </form>
+          <p id="post-future-status" role="status"></p>
+          <canvas id="post-offset-plot" role="img" aria-label="Climate and genomic offsets through time for the selected stand" hidden></canvas>
+          <label id="post-offset-choice" hidden>Stand to trace<select id="post-offset-stand"></select></label>
+          <div class="table-wrap" id="post-offset-table"></div>
+        </div>
+        <footer><a href="#radiata-blast">← Radiata pine BLAST</a><a class="button primary" href="#submit">Export saved runs →</a></footer>
+      </section>
+
+      <section id="submit" class="stage" hidden>
+        <p class="eyebrow">85–90 min · Worksheet</p>
+        <h2>Export saved runs</h2>
+        <p>The CSV contains your team ID and the simulation runs you saved. Open it in Excel or import it into Google Sheets. If the import asks for a delimiter, choose semicolon.</p>
+        <label class="learner">Student or team ID <input id="learner" autocomplete="off"></label>
+        <h3>Saved simulation runs</h3>
+        <ul id="saved-runs"></ul>
+        <div class="actions">
+          <button class="primary" id="download" type="button">Download worksheet CSV</button>
+          <span id="export-status" role="status"></span>
+        </div>
+        <footer><a href="#postglacial">← Postglacial spruce lab</a></footer>
+      </section>
+      <noscript><p>Enable JavaScript to run the simulation and export saved runs.</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

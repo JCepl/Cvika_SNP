@@ -1,0 +1,195 @@
+"use strict";
+
+const splitOrdinationGeneration = $("#split-ordination-generation");
+const splitOrdinationButtons = all("[data-split-ordination]");
+const splitOrdinationResults = { pca: null, dapc: null };
+let splitPcaRatio = null;
+let splitCRecall = null;
+
+function splitOrdinationSample(run, checkpoint) {
+  const { n, populations, loci } = run.settings;
+  const perPopulation = Math.min(n, 30);
+  const markerCount = Math.min(loci, 800);
+  const stride = run.tracedGenerations.length;
+  const counts = run.counts.map(() => new Uint16Array(loci));
+  const sampledRun = { settings: run.settings, counts };
+  const rows = Array.from({ length: perPopulation * populations }, () => new Float64Array(markerCount));
+  for (let j = 0; j < markerCount; j += 1) {
+    const locus = Math.floor(j * loci / markerCount);
+    for (let population = 0; population < populations; population += 1) {
+      counts[population][locus] = run.trajectories[(population * loci + locus) * stride + checkpoint];
+    }
+    const dosages = sampleGenotypes(sampledRun, locus, perPopulation);
+    rows.forEach((row, i) => { row[j] = dosages[i]; });
+  }
+  return { rows, perPopulation, markerCount };
+}
+
+function oneDimensionalSplitScores(points) {
+  // Seeded jitter separates overlapping symbols vertically without creating a second axis.
+  const random = seededRandom(702);
+  return points.map(([value]) => [value, (random() - 0.5) * 0.12]);
+}
+
+function runSplitOrdination(method) {
+  const checkpoint = Number(splitOrdinationGeneration.value);
+  const splitOrdinationPlot = $("#split-ordination-" + method);
+  const splitOrdinationStatus = $("#split-ordination-" + method + "-status");
+  const generation = latest.tracedGenerations[checkpoint];
+  const { populations, loci } = latest.settings;
+  const { rows, perPopulation, markerCount } = splitOrdinationSample(latest, checkpoint);
+  const groups = rows.map((_, i) => Math.floor(i / perPopulation));
+  const names = Array.from({ length: populations }, (_, i) => "Population " + populationName(i));
+  const fit = postPca(rows, method === "pca" ? 2 : 8);
+  const sampleNote = "Generation " + generation + " · " + perPopulation + " individuals per population · " +
+    markerCount + (markerCount < loci ? " evenly spaced SNPs sampled from " + loci : " SNPs") + ".";
+  if (method === "pca") splitPcaRatio = null;
+  else {
+    splitCRecall = null;
+    $("#split-dapc-tuning").hidden = true;
+  }
+  if (!fit.axes.length) {
+    splitOrdinationResults[method] = null;
+    splitOrdinationPlot.hidden = true;
+    splitOrdinationStatus.textContent = sampleNote + " No SNP dosage varies among the sampled individuals.";
+    updateSplitTask();
+    return;
+  }
+
+  let points, x, y, note;
+  if (method === "pca") {
+    points = rows.map(fit.project);
+    x = "PC1 (" + (fit.variance[0] * 100).toFixed(1) + "%)";
+    y = fit.axes.length > 1 ? "PC2 (" + (fit.variance[1] * 100).toFixed(1) + "%)" : "";
+    note = "The population colors are added after fitting.";
+    if (populations === 3 && fit.axes.length > 1) {
+      const centers = Array.from({ length: 3 }, () => [0, 0]);
+      points.forEach(([a, b], i) => {
+        centers[groups[i]][0] += a / perPopulation;
+        centers[groups[i]][1] += b / perPopulation;
+      });
+      const distance = (i, j) => Math.hypot(centers[i][0] - centers[j][0], centers[i][1] - centers[j][1]);
+      const near = distance(0, 1), far = Math.min(distance(0, 2), distance(1, 2));
+      splitPcaRatio = near > 0 ? far / near : far > 0 ? Infinity : 0;
+    }
+  } else {
+    const scores = perPopulation >= 3 ? tunePostDapc(rows, groups, perPopulation, populations) : [];
+    const best = scores.reduce((choice, current) =>
+      !choice || current.accuracy > choice.accuracy ? current : choice, null);
+    const retained = Math.min(best?.count ?? 1, fit.axes.length);
+    const pcScores = rows.map((row) => fit.project(row).slice(0, retained));
+    const discriminant = postDiscriminant(pcScores, groups, populations);
+    points = pcScores.map(discriminant.project);
+    x = "LD1";
+    y = points[0].length > 1 ? "LD2" : "";
+    if (!points[0].length) {
+      splitOrdinationResults[method] = null;
+      splitOrdinationPlot.hidden = true;
+      splitOrdinationStatus.textContent = sampleNote + " The sampled groups have identical fitted centers.";
+      updateSplitTask();
+      return;
+    }
+    if (best) {
+      if (populations === 3) splitCRecall = best.recall[2];
+      $("#split-dapc-tuning-bars").innerHTML = scores.map(({ count, accuracy }) => {
+        const label = count + (count === 1 ? " PC" : " PCs");
+        return '<div class="split-tuning-bar' + (count === retained ? ' selected' : '') + '">' +
+          '<span>' + label + '</span><meter min="0" max="1" value="' + accuracy +
+          '" aria-label="' + label + ' validation accuracy"></meter><span>' +
+          (100 * accuracy).toFixed(1) + '%</span></div>';
+      }).join("");
+      $("#split-dapc-tuning").hidden = false;
+    }
+    note = best
+      ? "DAPC retained " + retained + (retained === 1 ? " PC" : " PCs") +
+        " and displays all sampled individuals."
+      : "This sample did not support PC tuning. The displayed descriptive fit uses one PC and all sampled individuals.";
+  }
+  if (!y) {
+    points = oneDimensionalSplitScores(points);
+    y = "Jitter for visibility";
+    note += " Only the horizontal axis carries an ordination score.";
+  }
+  splitOrdinationResults[method] = { points, labels: groups.map((i) => names[i]), names, x, y };
+  splitOrdinationStatus.textContent = sampleNote + " " + note;
+  splitOrdinationPlot.hidden = false;
+  updateSplitTask();
+  drawSplitOrdination();
+}
+
+function updateSplitTask() {
+  const output = $("#split-task-reading");
+  if (!latest || latest.settings.populations !== 3) {
+    output.textContent = latest ? "The task needs exactly three populations. You can still explore this run below." : "";
+    return;
+  }
+  const pcaPassed = splitPcaRatio !== null && splitPcaRatio >= 1.5;
+  const dapcPassed = splitCRecall !== null && splitCRecall >= 0.8;
+  const ratio = splitPcaRatio === Infinity ? "A and B centers coincide" :
+    splitPcaRatio === null ? "run PCA with two varying axes" : splitPcaRatio.toFixed(2) + "× (target 1.50×)";
+  const recall = splitCRecall === null ? "run DAPC with at least three sampled individuals per population" :
+    (100 * splitCRecall).toFixed(0) + "% (target 80%)";
+  output.textContent = (pcaPassed && dapcPassed ? "✓ Task completed. " : "") +
+    (pcaPassed ? "✓ " : "") + "PCA distance ratio: " + ratio + ". " +
+    (dapcPassed ? "✓ " : "") + "DAPC validation for C: " + recall + ".";
+  if (pcaPassed && dapcPassed) markPracticalTask("split");
+}
+
+function drawSplitOrdination() {
+  if ($("#split-ordination").hidden) return;
+  for (const [method, result] of Object.entries(splitOrdinationResults)) {
+    if (!result) continue;
+    const { points, labels, names, x, y } = result;
+    drawScatter($("#split-ordination-" + method), points, labels, names, x, y);
+  }
+}
+
+function resetSplitOrdination() {
+  splitPcaRatio = splitCRecall = null;
+  $("#split-dapc-tuning").hidden = true;
+  for (const method of ["pca", "dapc"]) {
+    splitOrdinationResults[method] = null;
+    $("#split-ordination-" + method).hidden = true;
+    $("#split-ordination-" + method + "-status").textContent = "";
+  }
+  updateSplitTask();
+}
+
+function setSplitCheckpoint(index) {
+  const generation = latest.tracedGenerations[index];
+  splitOrdinationGeneration.value = index;
+  splitOrdinationGeneration.setAttribute("aria-valuetext", "Generation " + generation);
+  $("#split-ordination-generation-value").value = generation;
+}
+
+splitOrdinationGeneration.addEventListener("input", () => {
+  const index = Number(splitOrdinationGeneration.value);
+  setSplitCheckpoint(index);
+  const slider = $("#generation");
+  slider.value = latest.tracedGenerations[index];
+  slider.dispatchEvent(new Event("input"));
+  resetSplitOrdination();
+});
+for (const button of splitOrdinationButtons) {
+  button.addEventListener("click", () => runSplitOrdination(button.dataset.splitOrdination));
+}
+document.addEventListener("simulation-complete", () => {
+  const { settings, tracedGenerations } = latest;
+  $("#split-run-reading").textContent = "Latest run · " + settings.populations + " populations · seed " + settings.seed + ".";
+  $("#split-ordination-controls").hidden = false;
+  splitOrdinationGeneration.max = tracedGenerations.length - 1;
+  splitOrdinationGeneration.disabled = tracedGenerations.length === 1;
+  splitOrdinationButtons.forEach((button) => { button.disabled = false; });
+  setSplitCheckpoint(tracedGenerations.indexOf(Math.min(100, settings.generations)));
+  resetSplitOrdination();
+});
+window.addEventListener("hashchange", () => {
+  if ($("#split-ordination").hidden || !latest) return;
+  const index = pairCheckpoint();
+  if (index !== Number(splitOrdinationGeneration.value)) {
+    setSplitCheckpoint(index);
+    resetSplitOrdination();
+  }
+  drawSplitOrdination();
+});
+window.addEventListener("resize", drawSplitOrdination);
