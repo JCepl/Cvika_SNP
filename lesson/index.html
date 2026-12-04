@@ -72,6 +72,14 @@
           <div><dt>Hedrick’s G′ₛₜ</dt><dd><strong class="metric-formula">G′ₛₜ = Gₛₜ × (1 + Hₛ)/(1 − Hₛ)</strong>For two populations, this divides Gₛₜ by its maximum at the observed Hₛ.</dd></div>
           <div><dt>Jost’s D</dt><dd><strong class="metric-formula">D = 2(Hₜ − Hₛ)/(1 − Hₛ)</strong>For two equally weighted populations, D measures allelic differentiation using effective allele diversity. It scales the same diversity difference by within-population homozygosity, so its curve can differ from Gₛₜ.</dd></div>
         </dl>
+        <h3>Which number answers your question?</h3>
+        <dl class="metric-list">
+          <div><dt>Hudson Fₛₜ</dt><dd>Use it to summarize pairwise differentiation across many SNPs. It compares diversity within populations with diversity between them. Near zero means the two diversities are similar. Small negative estimates can occur with the sample-size correction.</dd></div>
+          <div><dt>Nei’s Gₛₜ</dt><dd>Use it to explain the familiar heterozygosity calculation. It measures the fraction of diversity in the pooled sample that disappears when you calculate diversity within each population.</dd></div>
+          <div><dt>Hedrick’s G′ₛₜ</dt><dd>Use it alongside Gₛₜ when sets of markers have different within-population diversity. It expresses Gₛₜ relative to the maximum possible at that diversity. Read both values so the rescaling is visible.</dd></div>
+          <div><dt>Jost’s D</dt><dd>Use it when the question is how distinct the populations’ allele pools are. It expresses the diversity difference on a different scale, so its numerical value can differ from Fₛₜ for the same SNPs.</dd></div>
+        </dl>
+        <p>These are complementary summaries. Differences in allele frequencies and marker choice still matter when comparing studies. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6821915/">Alcalá and Rosenberg (2019)</a></p>
         <section class="callout metric-example" aria-labelledby="metric-example-title">
           <h3 id="metric-example-title">Worked example for one SNP</h3>
           <p>Sample 100 diploid individuals from <strong>each</strong> of two populations. That gives 200 sampled allele copies per population. Suppose the alternate allele occurs 40 times in sample A and 160 times in sample B. Only Hudson Fₛₜ uses the sample size in this example. In the simulator, the allele frequencies come from the full simulated populations.</p>
@@ -97,16 +105,27 @@
             </tbody>
           </table></div>
         </section>
-        <h2 class="metric-heading">Draw and compare</h2>
-        <p>Draw allele-frequency paths for two populations at one SNP. Drag the points up and down. Hover over either plot to read its values. The chart joins your checkpoints with straight lines and recalculates the metrics along the path.</p>
+        <h2 class="metric-heading">How do multiple SNPs count?</h2>
+        <p>Calculate Hₛ, Hₜ and H<sub>b</sub> for each SNP. Average each diversity term across SNPs, then put the averages into the chosen formula. In Hudson Fₛₜ, this is a ratio of sums, 1 − ΣH<sub>w</sub> / ΣH<sub>b</sub>. SNPs with higher between-population diversity contribute more to that ratio. A site fixed for the same allele in both populations contributes zero to both sums. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3759727/">Bhatia et al. (2013)</a></p>
+        <p>At generation 40 below, the three SNPs have Gₛₜ values of 0.360, 0.028 and 0.000. Their arithmetic mean is 0.129. The simulator instead combines the diversity terms first. It gets (1.180 − 0.995) / 1.180 ≈ <strong>0.157</strong>. The same averaging order is used for the lab’s G′ₛₜ and Jost’s D summaries.</p>
+        <h2 class="metric-heading">Draw and compare three SNPs</h2>
+        <p>Each panel tracks the alternate allele at a different SNP in populations A and B. Drag the points to change the trajectories. Use the selector below to see how one SNP differs from the multilocus result. Hover over a plot for values.</p>
         <div class="lab metric-sketch">
           <div class="sketch-charts">
-            <figure><canvas id="sketch-frequencies" role="img" aria-label="Editable allele-frequency paths for populations A and B"></canvas><figcaption class="chart-key" id="sketch-frequency-legend"></figcaption></figure>
-            <figure><canvas id="sketch-metrics" role="img" aria-label="Four differentiation metrics calculated from the sketched paths"></canvas><figcaption class="chart-key" id="sketch-legend"></figcaption></figure>
+            <figure><canvas data-sketch-locus="0" role="img" aria-label="Editable alternate allele frequencies for SNP 1"></canvas></figure>
+            <figure><canvas data-sketch-locus="1" role="img" aria-label="Editable alternate allele frequencies for SNP 2"></canvas></figure>
+            <figure><canvas data-sketch-locus="2" role="img" aria-label="Editable alternate allele frequencies for SNP 3"></canvas></figure>
           </div>
+          <div class="chart-key" id="sketch-frequency-legend"></div>
           <div class="sketch-actions">
-
+            <label>Calculate differentiation for <select id="sketch-scope">
+              <option value="all">All three SNPs combined</option><option value="0">SNP 1</option>
+              <option value="1">SNP 2</option><option value="2">SNP 3</option>
+            </select></label>
             <button type="button" id="reset-sketch">Reset paths</button>
+          </div>
+          <div class="sketch-charts"><figure><canvas id="sketch-metrics" role="img" aria-label="Four differentiation metrics calculated from the sketched paths"></canvas><figcaption class="chart-key" id="sketch-legend"></figcaption></figure></div>
+          <div class="sketch-actions">
             <p class="note">The Hudson correction uses 100 sampled diploid individuals from each population.</p>
             <p id="sketch-final"></p>
           </div>
@@ -151,9 +170,10 @@
               <h3 id="landscape-title">Place populations on the map</h3>
               <p class="note">Choose a stand, then click the map to place it. Drag a population marker to move it. The map shows a fictional 80 × 56 km region. The maximum separation is about 98 km.</p>
               <div id="distance-controls" class="controls">
-                <label>Maximum incoming migration at zero distance (%)<input name="spatialPeak" type="number" min="0" max="100" step="1" value="1" required></label>
+                <label>Maximum incoming migration at zero distance (%)<input name="spatialPeak" type="number" min="0" max="50" step="1" value="50" required></label>
                 <label>Dispersal scale (km)<input name="distanceScale" type="number" min="0.01" max="1000" step="any" value="12" required></label>
               </div>
+              <p class="note">With two stands at the same location and 50% migration, both draw parents from the same 50:50 mixture. They still sample offspring separately. With more stands, the migration ceiling is shared across possible sources.</p>
               <p id="distance-help" class="note" role="status"></p>
               <label class="inline-option"><input id="simple-climate" type="checkbox"> Enable climate and local selection</label>
               <div id="simple-climate-controls" class="controls" hidden>

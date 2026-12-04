@@ -1,27 +1,42 @@
 "use strict";
 
-const sketchFrequencyCanvas = $("#sketch-frequencies");
+const sketchFrequencyCanvases = all("[data-sketch-locus]");
 const sketchMetricCanvas = $("#sketch-metrics");
+const sketchScope = $("#sketch-scope");
 const frequencySeries = [["a", "Population A"], ["b", "Population B"]];
-const startPaths = [[0.50, 0.50], [0.55, 0.44], [0.63, 0.38], [0.71, 0.32], [0.8, 0.25]];
+const startPaths = [
+  [[0.50, 0.50], [0.42, 0.57], [0.35, 0.65], [0.27, 0.73], [0.20, 0.80]],
+  [[0.10, 0.10], [0.09, 0.12], [0.08, 0.13], [0.06, 0.14], [0.05, 0.15]],
+  [[0.50, 0.50], [0.55, 0.47], [0.50, 0.54], [0.47, 0.56], [0.50, 0.50]]
+];
 const checkpointSpacing = 10;
-const sketchGenerations = (startPaths.length - 1) * checkpointSpacing;
-let sketchPaths = startPaths.map((row) => [...row]);
+const sketchGenerations = (startPaths[0].length - 1) * checkpointSpacing;
+let sketchPaths = copySketchPaths();
 let draggedCheckpoint = null;
 
 drawLineLegend($("#sketch-frequency-legend"), frequencySeries, false);
 drawLineLegend($("#sketch-legend"), chartTypes.metrics.series);
 
-function sketchModel() {
+function copySketchPaths() {
+  return startPaths.map((locus) => locus.map((pair) => [...pair]));
+}
+
+function sketchModel(path) {
   return Array.from({ length: sketchGenerations + 1 }, (_, generation) => {
-    const start = Math.min(sketchPaths.length - 2, Math.floor(generation / checkpointSpacing));
+    const start = Math.min(path.length - 2, Math.floor(generation / checkpointSpacing));
     const fraction = (generation - start * checkpointSpacing) / checkpointSpacing;
-    const [a, b] = sketchPaths[start].map((p, group) =>
-      p + fraction * (sketchPaths[start + 1][group] - p));
+    const [a, b] = path[start].map((p, group) => p + fraction * (path[start + 1][group] - p));
     const pooled = (a + b) / 2;
-    const hs = a * (1 - a) + b * (1 - b);
-    const ht = 2 * pooled * (1 - pooled);
-    return { a, b, ...differentiation(hs, ht, 2, 200) };
+    return { a, b, hs: a * (1 - a) + b * (1 - b), ht: 2 * pooled * (1 - pooled) };
+  });
+}
+
+function sketchMetricRows(loci, scope) {
+  const selected = scope === "all" ? loci : [loci[Number(scope)]];
+  return selected[0].map((_, generation) => {
+    const hs = selected.reduce((sum, locus) => sum + locus[generation].hs, 0) / selected.length;
+    const ht = selected.reduce((sum, locus) => sum + locus[generation].ht, 0) / selected.length;
+    return differentiation(hs, ht, 2, 200);
   });
 }
 
@@ -69,7 +84,7 @@ function drawSketch(canvas, rows, series, min, title) {
     });
     ctx.stroke();
     ctx.setLineDash([]);
-    if (canvas === sketchFrequencyCanvas) {
+    if (canvas !== sketchMetricCanvas) {
       for (let generation = 0; generation <= sketchGenerations; generation += checkpointSpacing) {
         ctx.beginPath();
         ctx.arc(x(generation), y(rows[generation][key]), 5, 0, 2 * Math.PI);
@@ -81,20 +96,23 @@ function drawSketch(canvas, rows, series, min, title) {
 
 function renderMetricSketch() {
   if ($("#measure").hidden) return;
-  const rows = sketchModel();
-  drawSketch(sketchFrequencyCanvas, rows, frequencySeries, 0, "Alternate-allele frequencies");
-  drawSketch(sketchMetricCanvas, rows, chartTypes.metrics.series, -0.1, "Differentiation");
+  const loci = sketchPaths.map(sketchModel);
+  sketchFrequencyCanvases.forEach((canvas, i) =>
+    drawSketch(canvas, loci[i], frequencySeries, 0, "SNP " + (i + 1) + " · alternate frequency"));
+  const rows = sketchMetricRows(loci, sketchScope.value);
+  const title = sketchScope.value === "all" ? "All three SNPs combined" : "SNP " + (Number(sketchScope.value) + 1);
+  drawSketch(sketchMetricCanvas, rows, chartTypes.metrics.series, -0.1, title);
   const final = rows.at(-1);
   $("#sketch-final").textContent = "Generation " + sketchGenerations + " · " +
     chartTypes.metrics.series.map(([key, title]) => title + " " + display(final[key])).join(" · ");
 }
 
 $("#reset-sketch").addEventListener("click", () => {
-  sketchPaths = startPaths.map((row) => [...row]);
+  sketchPaths = copySketchPaths();
   renderMetricSketch();
 });
 
-function attachSketchTooltip(canvas, series, min) {
+function attachSketchTooltip(canvas, series, min, getRows) {
   const tooltip = document.createElement("output");
   tooltip.className = "sketch-tooltip";
   tooltip.hidden = true;
@@ -108,10 +126,10 @@ function attachSketchTooltip(canvas, series, min) {
       tooltip.hidden = true;
       return;
     }
-    const generation = canvas === sketchFrequencyCanvas && draggedCheckpoint
+    const generation = draggedCheckpoint?.canvas === canvas
       ? draggedCheckpoint.i * checkpointSpacing
       : Math.max(0, Math.min(sketchGenerations, Math.round((x - left) * sketchGenerations / (right - left))));
-    const row = sketchModel()[generation];
+    const row = getRows()[generation];
     tooltip.textContent = ["Generation " + generation, ...series.map(([key, label]) =>
       label + "  " + display(row[key]))].join("\n");
     tooltip.style.left = Math.max(0, Math.min(x + 12, rect.width - 155)) + "px";
@@ -121,37 +139,39 @@ function attachSketchTooltip(canvas, series, min) {
   canvas.addEventListener("pointerleave", () => { tooltip.hidden = true; });
 }
 
-function sketchPointer(event) {
-  const rect = sketchFrequencyCanvas.getBoundingClientRect();
+function sketchPointer(canvas, event) {
+  const rect = canvas.getBoundingClientRect();
   return { px: event.clientX - rect.left, py: event.clientY - rect.top,
     geometry: sketchGeometry(rect.width, rect.height, 0) };
 }
 
-sketchFrequencyCanvas.addEventListener("pointerdown", (event) => {
-  const { px, py, geometry } = sketchPointer(event);
-  let nearest = 16;
-  sketchPaths.forEach((pair, i) => pair.forEach((frequency, group) => {
-    const distance = Math.hypot(px - geometry.x(i * checkpointSpacing), py - geometry.y(frequency));
-    if (distance < nearest) {
-      nearest = distance;
-      draggedCheckpoint = { i, group };
-    }
-  }));
-  if (draggedCheckpoint) sketchFrequencyCanvas.setPointerCapture(event.pointerId);
+sketchFrequencyCanvases.forEach((canvas, locus) => {
+  canvas.addEventListener("pointerdown", (event) => {
+    const { px, py, geometry } = sketchPointer(canvas, event);
+    let nearest = 16;
+    sketchPaths[locus].forEach((pair, i) => pair.forEach((frequency, group) => {
+      const distance = Math.hypot(px - geometry.x(i * checkpointSpacing), py - geometry.y(frequency));
+      if (distance < nearest) {
+        nearest = distance;
+        draggedCheckpoint = { canvas, i, group };
+      }
+    }));
+    if (draggedCheckpoint?.canvas === canvas) canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (draggedCheckpoint?.canvas !== canvas) return;
+    const { py, geometry: { top, bottom } } = sketchPointer(canvas, event);
+    const frequency = Number(Math.max(0, Math.min(1, (bottom - py) / (bottom - top))).toFixed(2));
+    const { i, group } = draggedCheckpoint;
+    sketchPaths[locus][i][group] = frequency;
+    renderMetricSketch();
+  });
+  canvas.addEventListener("lostpointercapture", () => { draggedCheckpoint = null; });
+  attachSketchTooltip(canvas, frequencySeries, 0, () => sketchModel(sketchPaths[locus]));
 });
-
-sketchFrequencyCanvas.addEventListener("pointermove", (event) => {
-  if (!draggedCheckpoint) return;
-  const { py, geometry: { top, bottom } } = sketchPointer(event);
-  const frequency = Number(Math.max(0, Math.min(1, (bottom - py) / (bottom - top))).toFixed(2));
-  const { i, group } = draggedCheckpoint;
-  sketchPaths[i][group] = frequency;
-  renderMetricSketch();
-});
-
-sketchFrequencyCanvas.addEventListener("lostpointercapture", () => { draggedCheckpoint = null; });
-attachSketchTooltip(sketchFrequencyCanvas, frequencySeries, 0);
-attachSketchTooltip(sketchMetricCanvas, chartTypes.metrics.series, -0.1);
+attachSketchTooltip(sketchMetricCanvas, chartTypes.metrics.series, -0.1,
+  () => sketchMetricRows(sketchPaths.map(sketchModel), sketchScope.value));
+sketchScope.addEventListener("change", renderMetricSketch);
 window.addEventListener("hashchange", renderMetricSketch);
 window.addEventListener("resize", renderMetricSketch);
 renderMetricSketch();

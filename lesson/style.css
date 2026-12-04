@@ -102,8 +102,8 @@ th:first-child, td:first-child { text-align: left; }
 .sketch-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr)); }
 .sketch-charts figure { min-width: 0; }
 .sketch-charts canvas { height: 245px; background: #f7f9f5; border-radius: .35rem; }
-#sketch-frequencies { touch-action: none; cursor: grab; }
-#sketch-frequencies:active { cursor: grabbing; }
+[data-sketch-locus] { touch-action: none; cursor: grab; }
+[data-sketch-locus]:active { cursor: grabbing; }
 dt { font-weight: 750; } dd { margin: 0; }
 figure { margin: 0; padding: .7rem; }
 figure img { width: 100%; max-height: 470px; object-fit: contain; display: block; }
