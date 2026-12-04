@@ -446,6 +446,19 @@
             </div>
           </div>
         </div>
+        <div class="lab breeding-lab split-guess-lab">
+          <h3>Guess the population</h3>
+          <p>Which population did the open circle come from? Use the colored reference individuals to make your guess. The unknowns are held out of the DAPC fit.</p>
+          <button type="button" class="primary" id="split-guess-start" disabled>Start guessing</button>
+          <p id="split-guess-status" role="status">Complete a split simulation to start.</p>
+          <canvas id="split-guess-plot" role="img" aria-label="DAPC reference populations and an unknown individual" hidden></canvas>
+          <form id="split-guess-form" hidden>
+            <label>Population of the unknown <select id="split-guess-choice" required></select></label>
+            <button type="submit">Check guess</button>
+            <button type="button" id="split-guess-next" hidden>Next individual</button>
+          </form>
+          <p id="split-guess-feedback" role="status"></p>
+        </div>
         <footer><a href="#lda">← Iris LDA and DAPC</a><a class="button primary" href="#dapc">Explore the Czech spruce study →</a></footer>
       </section>
 

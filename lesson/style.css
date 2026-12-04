@@ -245,3 +245,7 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 .spruce-pipeline { margin: .75rem 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
 .spruce-pipeline summary { cursor: pointer; font-weight: 700; }
 .spruce-pipeline pre { overflow: auto; padding: .75rem; background: #edf4ef; border-radius: .35rem; }
+
+.split-guess-lab { margin-top: 1rem; }
+#split-guess-plot { height: 325px; }
+#split-guess-form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding: 0; }

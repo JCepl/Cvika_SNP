@@ -5,6 +5,12 @@ const splitOrdinationButtons = all("[data-split-ordination]");
 const splitOrdinationResults = { pca: null, dapc: null };
 let splitPcaRatio = null;
 let splitCRecall = null;
+const splitGuessStart = $("#split-guess-start");
+const splitGuessPlot = $("#split-guess-plot");
+const splitGuessForm = $("#split-guess-form");
+const splitGuessChoice = $("#split-guess-choice");
+const splitGuessNext = $("#split-guess-next");
+let splitGuess;
 
 function splitOrdinationSample(run, checkpoint) {
   const { n, populations, loci } = run.settings;
@@ -144,7 +150,118 @@ function drawSplitOrdination() {
   }
 }
 
+function makeSplitGuess(run, checkpoint) {
+  const { rows, perPopulation } = splitOrdinationSample(run, checkpoint);
+  const { populations, seed } = run.settings;
+  if (perPopulation < 4) return null;
+  const perHoldout = Math.max(1, Math.floor(perPopulation / 5));
+  const training = [], groups = [], holdout = [];
+  rows.forEach((row, i) => {
+    const group = Math.floor(i / perPopulation);
+    if (i % perPopulation < perHoldout) holdout.push({ row, group });
+    else {
+      training.push(row);
+      groups.push(group);
+    }
+  });
+  const trainingPerPopulation = perPopulation - perHoldout;
+  const fit = postPca(training, 8);
+  if (!fit.axes.length) return null;
+  const scores = tunePostDapc(training, groups, trainingPerPopulation, populations);
+  const best = scores.reduce((choice, current) =>
+    !choice || current.accuracy > choice.accuracy ? current : choice, null);
+  const retained = Math.min(best?.count ?? 1, fit.axes.length);
+  const project = (row) => fit.project(row).slice(0, retained);
+  const lda = postDiscriminant(training.map(project), groups, populations);
+  let points = training.map((row) => lda.project(project(row)));
+  if (!points[0].length) return null;
+  const oneAxis = points[0].length === 1;
+  if (oneAxis) points = oneDimensionalSplitScores(points);
+  const random = seededRandom(seed ^ checkpoint ^ 0x54d3);
+  for (let i = holdout.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [holdout[i], holdout[j]] = [holdout[j], holdout[i]];
+  }
+  const questions = holdout.slice(0, 10).map(({ row, group }) => {
+    const scores = project(row);
+    const point = lda.project(scores);
+    return { point: oneAxis ? [point[0], 0] : point, group, prediction: lda.classify(scores) };
+  });
+  const names = Array.from({ length: populations }, (_, i) => "Population " + populationName(i));
+  return { points, labels: groups.map((group) => names[group]), names, questions, oneAxis,
+    current: 0, correct: 0, modelCorrect: 0, answered: false };
+}
+
+function drawSplitGuess() {
+  if ($("#split-ordination").hidden || !splitGuess || splitGuessPlot.hidden) return;
+  const { points, labels, names, questions, current, oneAxis } = splitGuess;
+  drawScatter(splitGuessPlot, points, labels, names, "LD1",
+    oneAxis ? "Jitter for visibility" : "LD2", {
+      unknown: questions[current].point, extent: [...points, ...questions.map(({ point }) => point)]
+    });
+}
+
+function showSplitGuessQuestion() {
+  const { current, questions } = splitGuess;
+  $("#split-guess-status").textContent = "Unknown individual " + (current + 1) + " of " + questions.length + ".";
+  $("#split-guess-feedback").textContent = "";
+  splitGuess.answered = false;
+  splitGuessChoice.value = "";
+  splitGuessChoice.disabled = false;
+  splitGuessForm.querySelector('[type="submit"]').disabled = false;
+  splitGuessNext.hidden = true;
+  drawSplitGuess();
+}
+
+splitGuessStart.addEventListener("click", () => {
+  splitGuess = makeSplitGuess(latest, Number(splitOrdinationGeneration.value));
+  if (!splitGuess) {
+    $("#split-guess-status").textContent = "These samples did not produce a usable discriminant axis. Try another generation or simulation.";
+    return;
+  }
+  splitGuessChoice.innerHTML = '<option value="">Choose a population</option>' +
+    splitGuess.names.map((name, i) => '<option value="' + i + '">' + name + '</option>').join("");
+  splitGuessStart.textContent = "Restart guesses";
+  splitGuessPlot.hidden = splitGuessForm.hidden = false;
+  showSplitGuessQuestion();
+  splitGuessChoice.focus();
+});
+
+splitGuessForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!splitGuess || splitGuess.answered || !splitGuessChoice.value) return;
+  const { group, prediction } = splitGuess.questions[splitGuess.current];
+  const correct = Number(splitGuessChoice.value) === group;
+  splitGuess.correct += Number(correct);
+  splitGuess.modelCorrect += Number(prediction === group);
+  splitGuess.answered = true;
+  splitGuessChoice.disabled = true;
+  splitGuessForm.querySelector('[type="submit"]').disabled = true;
+  const finished = splitGuess.current + 1 === splitGuess.questions.length;
+  $("#split-guess-feedback").textContent = (correct ? "Correct. " : "") + "Actual: " + splitGuess.names[group] +
+    ". DAPC predicted " + splitGuess.names[prediction] + "." + (finished ? " Your score: " + splitGuess.correct +
+      "/" + splitGuess.questions.length + ". DAPC: " + splitGuess.modelCorrect + "/" + splitGuess.questions.length + "." : "");
+  splitGuessNext.hidden = finished;
+});
+
+splitGuessNext.addEventListener("click", () => {
+  splitGuess.current += 1;
+  showSplitGuessQuestion();
+  splitGuessChoice.focus();
+});
+
+function resetSplitGuess() {
+  splitGuess = null;
+  splitGuessStart.textContent = "Start guessing";
+  splitGuessStart.disabled = !latest || latest.settings.n < 4;
+  splitGuessForm.hidden = splitGuessPlot.hidden = true;
+  $("#split-guess-feedback").textContent = "";
+  $("#split-guess-status").textContent = splitGuessStart.disabled
+    ? "Run a split simulation with at least four individuals per population." : "";
+}
+
 function resetSplitOrdination() {
+  resetSplitGuess();
   splitPcaRatio = splitCRecall = null;
   $("#split-dapc-tuning").hidden = true;
   for (const method of ["pca", "dapc"]) {
@@ -191,5 +308,6 @@ window.addEventListener("hashchange", () => {
     resetSplitOrdination();
   }
   drawSplitOrdination();
+  drawSplitGuess();
 });
-window.addEventListener("resize", drawSplitOrdination);
+window.addEventListener("resize", () => { drawSplitOrdination(); drawSplitGuess(); });
