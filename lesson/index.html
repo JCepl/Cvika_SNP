@@ -56,29 +56,25 @@
     </aside>
     <main>
       <section id="overview" class="stage">
-        <p class="eyebrow">Practical overview</p>
-        <h1>From DNA to SNP data</h1>
-        <h2>One position, two alleles</h2>
-        <figure class="snp-sequence-figure">
-          <div class="snp-sequence-diagram" role="img" aria-label="Two DNA sequences that differ at one position: AGCTGA and AGTTGA">
-            <span>Copy 1</span><code>AG<mark>C</mark>TGA</code>
-            <span>Copy 2</span><code>AG<mark>T</mark>TGA</code>
+        <h1>One chip, many SNPs</h1>
+        <div class="snp-quick-example">
+          <div class="snp-sequence-diagram" role="img" aria-label="Two DNA copies differ at a single position: AGCTGA and AGTTGA">
+            <code>AG<mark>C</mark>TGA</code><code>AG<mark>T</mark>TGA</code>
           </div>
-          <figcaption>A SNP is a single position where DNA can differ among individuals. A tree with these two copies has genotype C/T at this SNP.</figcaption>
-        </figure>
+          <p>One DNA position differs. That’s a SNP. This tree has one C and one T at that position.</p>
+        </div>
 
-        <h2>One chip, many SNPs</h2>
-        <p>A chip has a grid of probe spots with known addresses. Each probe is a short DNA sequence fixed to the chip. This demonstration shows <strong>48 SNP positions</strong>, each with a pair of spots, one for each allele. We zoom in on one C/T SNP.</p>
         <div class="lab chip-lab" id="chip-demo">
           <div class="chip-showcase">
             <figure>
+              <h2>48 SNPs on one chip</h2>
               <div id="chip-array" class="chip-array" role="img" aria-label="Schematic array with 48 pairs of probe spots. The outlined pair is enlarged to show how it works."></div>
-              <figcaption>Each outlined group of two spots represents a SNP. The gold border marks the pair shown in detail.</figcaption>
+              <figcaption>Each pair is one SNP. The gold border marks the pair shown beside the chip.</figcaption>
             </figure>
             <div class="chip-probe-zoom">
-              <h3>Zoom in on one SNP</h3>
+              <h2>Look at one pair</h2>
               <div class="controls">
-                <label>DNA from this tree<select id="chip-genotype">
+                <label>Tree’s DNA<select id="chip-genotype">
                   <option value="CC">C/C</option><option value="CT" selected>C/T</option><option value="TT">T/T</option>
                 </select></label>
                 <label class="inline-option"><input id="chip-scanner" type="checkbox"> Turn scanner on</label>
@@ -100,14 +96,13 @@
               <p id="chip-call" class="note" role="status"></p>
             </div>
           </div>
+          <div class="chip-steps">
+            <p><strong>1. Bind.</strong> Matching DNA sticks to its probe.</p>
+            <p><strong>2. Scan.</strong> Bound, labeled DNA lights up. An empty spot stays dark.</p>
+            <p><strong>3. Call.</strong> C only gives C/C, both give C/T, and T only gives T/T.</p>
+          </div>
         </div>
-        <ol>
-          <li><strong>Bind.</strong> Matching DNA sticks to the probe by complementary base pairing. In this simplified example, the C and T probes differ at the base that pairs with the SNP.</li>
-          <li><strong>Scan.</strong> The scanner excites the fluorescent label on bound DNA. A spot with bound DNA gives a signal. A spot without bound DNA stays dark.</li>
-          <li><strong>Call the genotype.</strong> The software compares the two signals. In this example, a signal at one spot supports two copies of that allele. Signals at both spots support one copy of each. The result is one genotype per SNP per tree.</li>
-        </ol>
-        <p class="note">This is an illustrated allele-specific hybridization assay. <a href="https://www.ncbi.nlm.nih.gov/probe/docs/techsso/">NCBI · Sequence-specific probes</a></p>
-        <footer><a class="button primary" href="#measure">Sketch the differentiation metrics →</a></footer>
+        <footer><a class="button primary" href="#measure">Sketch the differentiation metrics →</a><a class="note" href="https://www.ncbi.nlm.nih.gov/probe/docs/techsso/">NCBI · How probes work</a></footer>
       </section>
 
       <section id="measure" class="stage" hidden>

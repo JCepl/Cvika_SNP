@@ -40,7 +40,7 @@ function renderChipOverview() {
   }
   $("#chip-call").textContent = scanning
     ? "Genotype call: " + genotype.split("").join("/") + "."
-    : "DNA binding is shown above. Turn on the scanner to see the fluorescent signals and call the genotype.";
+    : "Turn on the scanner to call the genotype.";
 }
 
 chipGenotype.addEventListener("change", renderChipOverview);
