@@ -4,6 +4,7 @@ const $ = (selector) => document.querySelector(selector);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const storageKey = "cvika-snp-runs-v1";
 const practicalTasks = {
+  bridge: { storage: "cvika-snp-bridge-task-v1", label: "Connect populations 100 km apart" },
   sketch: { storage: "cvika-snp-sketch-task-v1", label: "Three-SNP differentiation challenge" },
   object: { storage: "cvika-snp-pca-unlocked-v1", label: "PCA object challenge" },
   split: { storage: "cvika-snp-split-task-v2", label: "Three-population PCA and DAPC" },
@@ -131,7 +132,7 @@ function differentiation(hs, ht, populations, copies) {
     jost: populations / (populations - 1) * difference / (1 - hs) };
 }
 
-function* simulate({ n, loci, generations, mutation, migration, seed, populations, matrix, landscape }) {
+function* simulate({ n, loci, generations, mutation, migration, seed, populations, matrix, landscape, recordTrajectories = true }) {
   // Separate streams keep the zero and realistic-rate runs comparable if no flips occur.
   const drift = seededRandom(seed);
   const flips = seededRandom(seed ^ 0xA341316C);
@@ -162,6 +163,7 @@ function* simulate({ n, loci, generations, mutation, migration, seed, population
   if (generations > 100 && !tracedGenerations.includes(100)) {
     tracedGenerations.splice(tracedGenerations.findIndex((g) => g > 100), 0, 100);
   }
+  if (!recordTrajectories) tracedGenerations.length = 0;
   const trajectories = new Uint16Array(tracedGenerations.length * loci * populations);
   let traceIndex = 0;
   let mutations = 0;
@@ -368,6 +370,28 @@ function endRun(message, completed = false) {
 form.addEventListener("input", () => {
   runStatus.textContent = "Settings changed. Run again to update the chart.";
 });
+function bridgeGeometry(stands) {
+  const [a, b, ...others] = stands;
+  const distance = distanceBetween(a, b);
+  const x = b.x - a.x, y = b.y - a.y;
+  const between = others.some((stand) => {
+    const east = stand.x - a.x, north = stand.y - a.y;
+    const along = (east * x + north * y) / (x * x + y * y);
+    const offsetKm = Math.abs(east * y - north * x) / Math.hypot(x, y) * landscapeKmPerUnit;
+    return along > 0 && along < 1 && offsetKm <= 15;
+  });
+  return { distance, between, atTarget: Math.abs(distance - 100) <= 1 };
+}
+
+function bridgeControlSettings(settings) {
+  const { landscape, matrix } = settings;
+  const { atTarget, between } = bridgeGeometry(landscape.stands);
+  if (landscape.mode !== "spatial" || !matrix || !atTarget || !between) return null;
+  if (!matrix.some((row) => row.some((rate) => rate > 0))) return null;
+  return { ...settings, populations: 2, matrix: matrix.slice(0, 2).map((row) => row.slice(0, 2)),
+    landscape: { ...landscape, stands: landscape.stands.slice(0, 2) }, recordTrajectories: false };
+}
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (activeRun) return;
@@ -396,6 +420,10 @@ form.addEventListener("submit", (event) => {
   if (migrationOn) jobs.push({
     key: "withoutMigration", settings: { ...settings, matrix: undefined, migration: 0 },
     label: "Simulating without migration…"
+  });
+  const bridgeControl = bridgeControlSettings(settings);
+  if (bridgeControl) jobs.push({
+    key: "withoutBridge", settings: bridgeControl, label: "Simulating A and B without intermediate populations…"
   });
   const results = {};
   let jobIndex = 0;
@@ -432,7 +460,8 @@ form.addEventListener("submit", (event) => {
         run.timer = setTimeout(advance, 0);
         return;
       }
-      latest = { settings, ...results.primary, noMigration: results.withoutMigration };
+      latest = { settings, ...results.primary, noMigration: results.withoutMigration,
+        noBridge: results.withoutBridge?.rows };
       document.dispatchEvent(new Event("simulation-complete"));
       generationShown = settings.generations;
       $("#chart-area").hidden = false;
@@ -663,6 +692,27 @@ function pairCheckpoint() {
     Math.abs(g - generationShown) < Math.abs(generations[best] - generationShown) ? i : best, 0);
 }
 
+function renderBridgeTask(run, generation, fst) {
+  const output = $("#bridge-task-reading");
+  const { distance, atTarget, between } = bridgeGeometry(run.settings.landscape.stands);
+  const prefix = "A–B distance: " + distance.toFixed(1) + " km. ";
+  if (!atTarget || !between) {
+    output.textContent = prefix + (!atTarget ? "Aim for 100 km (±1 km). " : "") +
+      (!between ? "Add a population within 15 km of the line segment between A and B." : "");
+    return;
+  }
+  if (!run.noBridge) {
+    output.textContent = prefix + "Run with distance-based migration above zero to generate the control.";
+    return;
+  }
+  const control = run.noBridge[generation].fst;
+  const passed = fst !== null && fst < .2 && control !== null && control >= .2;
+  output.textContent = (passed ? "✓ Challenge completed. " : "") + prefix + "Generation " + generation +
+    " · A–B Hudson Fₛₜ " + display(fst) + " with intermediate populations · " +
+    display(control) + " with A and B alone.";
+  if (passed) markPracticalTask("bridge");
+}
+
 function readPairGeneration() {
   const index = pairCheckpoint();
   const generation = latest.tracedGenerations[index];
@@ -671,6 +721,7 @@ function readPairGeneration() {
     ? pairwiseDifferentiation({ settings: latest.settings, ...latest.noMigration }, index)
     : matrix;
   pairSnapshot = { generation, matrix, zeroMigration };
+  renderBridgeTask(latest, generation, matrix[0][1].fst);
   $("#pair-cell-reading").textContent = "";
   renderPairMetric();
 }

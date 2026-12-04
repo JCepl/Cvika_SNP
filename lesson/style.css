@@ -276,3 +276,5 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 .breeding-chromosome-key { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: .84rem; font-weight: 650; }
 .breeding-chromosome-key span:first-child { color: #825308; }
 .breeding-chromosome-key span:nth-child(2) { color: #146956; }
+.split-bridge-check { background: #edf4ed; padding: .55rem .8rem; margin: .6rem 0; border-radius: .4rem; }
+.split-bridge-check h4, .split-bridge-check p { margin: .2rem 0; }

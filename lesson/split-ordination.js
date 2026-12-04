@@ -321,10 +321,10 @@ let splitMapDrag = null;
 function drawSplitMap() {
   const peak = Number(splitExperimentForm.elements.peak.value) / 100;
   const scale = Number(splitExperimentForm.elements.scale.value);
-  const routes = distanceMigration(splitMapStands, peak, Math.max(0.5, scale));
+  const routes = distanceMigration(splitMapStands, peak, Math.max(0.5, scale), 4);
   $("#split-map-rates").textContent = splitPairs.map(([i, j]) =>
     populationName(i) + "–" + populationName(j) + " · " +
-    distanceBetween(splitMapStands[i], splitMapStands[j]).toFixed(1) + " km · " +
+    distanceBetween(splitMapStands[i], splitMapStands[j], 4).toFixed(1) + " km · " +
     formatRate(routes[i][j]) + " each way").join("  |  ");
   if ($("#split-ordination").hidden) return;
   const { context: ctx, width, height } = canvasFrame(splitMap);
@@ -457,7 +457,7 @@ splitExperimentForm.addEventListener("submit", (event) => {
   if (splitExperimentJob) return;
   const values = Object.fromEntries([...new FormData(splitExperimentForm)].map(([key, value]) => [key, Number(value)]));
   const { n, loci, generations, seed, peak, scale } = values;
-  const matrix = distanceMigration(splitMapStands, peak / 100, scale);
+  const matrix = distanceMigration(splitMapStands, peak / 100, scale, 4);
   const settings = { n, loci, generations, seed, populations: 3, mutation: 7e-9, matrix };
   const controlSettings = { ...settings, matrix: undefined, migration: 0 };
   const job = { simulation: simulate(settings), primary: null, timer: null };

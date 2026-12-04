@@ -49,6 +49,7 @@
       <div class="progress-box">
         <strong>Practical tasks</strong>
         <small id="sketch-task-status" role="status">○ Three-SNP differentiation challenge</small>
+        <small id="bridge-task-status" role="status">○ Connect populations 100 km apart</small>
         <small id="object-task-status" role="status">○ PCA object challenge</small>
         <small id="split-task-status" role="status">○ Three-population PCA and DAPC</small>
         <small id="blast-task-status" role="status">○ Radiata pine BLAST</small>
@@ -169,6 +170,11 @@
         <p class="eyebrow">17–32 min · Change one setting at a time</p>
         <h2>Simulate the split</h2>
         <p>All populations start with the same allele frequencies. Each generation, the model mixes gene pools according to the migration rates, samples allele copies, and applies symmetric mutation. The first plot traces every SNP. Each thin line follows one locus in one population.</p>
+        <div class="callout">
+          <h3>Challenge · Keep two distant populations connected</h3>
+          <p>Keep A and B about <strong>100 km apart</strong> and add at least one population within 15 km of the line between them. Run the simulation and use <strong>Read generation</strong> to find a checkpoint where pairwise Hudson Fₛₜ for A–B is <strong>below 0.20</strong>.</p>
+          <p>To pass, the matched run with just A and B must still have Fₛₜ at or above 0.20 at the same checkpoint. It keeps their direct migration rate and removes the intermediate populations.</p>
+        </div>
         <div class="lab">
           <form id="simulation">
             <div class="controls">
@@ -200,7 +206,7 @@
             </fieldset>
             <section id="landscape" class="landscape-editor" aria-labelledby="landscape-title">
               <h3 id="landscape-title">Place populations on the map</h3>
-              <p class="note">Choose a stand, then click the map to place it. Drag a population marker to move it. The map shows a fictional 80 × 56 km region. The maximum separation is about 98 km.</p>
+              <p class="note">Choose a stand, then click the map to place it. Drag a population marker to move it. The map shows a fictional 100 × 70 km region. A and B start 100 km apart.</p>
               <div id="distance-controls" class="controls">
                 <label>Maximum incoming migration at zero distance (%)<input name="spatialPeak" type="number" min="0" max="50" step="1" value="50" required></label>
                 <label>Dispersal scale (km)<input name="distanceScale" type="number" min="0.01" max="1000" step="any" value="12" required></label>
@@ -285,6 +291,10 @@
                 </select></label>
               </div>
               <p id="pair-checkpoint-note" class="note" hidden>For larger runs, the heatmaps use the stored SNP checkpoint nearest to the selected generation.</p>
+              <div class="split-bridge-check">
+                <h4>A–B challenge check</h4>
+                <p id="bridge-task-reading" class="note" role="status"></p>
+              </div>
               <p class="note" id="pair-reading"></p>
               <div class="pair-heatmaps" id="pair-heatmaps"></div>
               <p class="note pair-cell-reading" id="pair-cell-reading"></p>

@@ -4,7 +4,7 @@ const mapCanvas = $("#landscape-map");
 const destinationSelect = $("#landscape-destination");
 const landscapeWidth = 20;
 const landscapeHeight = 14;
-const landscapeKmPerUnit = 4;
+const landscapeKmPerUnit = 5;
 let standPositions = [];
 let dragged = null;
 
@@ -96,15 +96,12 @@ function distanceMigration(stands, peak, scale, kmPerUnit = landscapeKmPerUnit) 
 
 function ensureStands(size) {
   if (standPositions.length === 0) {
-    standPositions = Array.from({ length: size }, (_, i) => ({
-      x: Number((2 + 16 * i / (size - 1)).toFixed(2)),
-      y: Number((12.6 - 11.2 * i / (size - 1)).toFixed(2))
-    }));
+    standPositions = [{ x: 0, y: 7 }, { x: 20, y: 7 }];
   }
   while (standPositions.length < size) {
-    const i = standPositions.length;
-    const east = [2, 18, 10, 6, 14, 4, 16, 8, 12, 1, 19, 11][i];
-    const north = [12.6, 1.4, 7, 10.5, 3.5, 8.5, 5.5, 11.5, 2.5, 6, 8, 4.5][i];
+    const i = standPositions.length - 2;
+    const east = [10, 6, 14, 4, 16, 8, 12, 1, 19, 11][i];
+    const north = [11.5, 10.5, 3.5, 8.5, 5.5, 11.5, 2.5, 6, 8, 4.5][i];
     standPositions.push({ x: east, y: north });
   }
   if (destinationSelect.options.length === size) return;
