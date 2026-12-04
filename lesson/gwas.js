@@ -95,18 +95,3 @@ function sampleGenotypes(run, locus, perStand) {
   }
   return dosage;
 }
-
-function associationCards(markers, unit, planted, cutoff) {
-  if (!markers.length) return "<p>No markers could be tested in this model.</p>";
-  const best = [...markers].sort((a, b) => a.p - b.p).slice(0, 8);
-  const score = (p) => Math.max(0, -Math.log10(Math.max(1e-300, p)));
-  const max = Math.max(1, score(best[0].p));
-  return '<h4>Strongest associations</h4><div class="qtl-cards">' +
-    best.map(({ locus, p, effect, maf, chromosome, position }) => '<div class="qtl-card"><strong>SNP ' + (locus + 1) +
-      (planted.has(locus) ? ' · QTL' : '') + '</strong>' +
-      (chromosome ? '<small>Chr ' + chromosome + ' · ' + position + ' cM</small>' : '') + '<meter class="association-meter" min="0" max="' + max +
-      '" value="' + score(p) + '" aria-label="Negative log ten p-value"></meter><small>p ' +
-      (p === 0 ? '&lt; 1e−300' : '= ' + p.toExponential(2)) +
-      (p < cutoff ? ' · significant' : '') + '</small><small>' + effect.toFixed(2) + ' ' + unit +
-      ' · MAF ' + maf.toFixed(3) + '</small></div>').join("") + '</div>';
-}

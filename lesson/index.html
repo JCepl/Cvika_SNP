@@ -10,6 +10,7 @@
   <script src="ordination-demo.js" defer></script>
   <script src="landscape.js" defer></script>
   <script src="metrics-sketch.js" defer></script>
+  <script src="snp-overview.js" defer></script>
   <script src="gwas.js" defer></script>
   <script src="ordination-analysis.js" defer></script>
   <script src="split-ordination.js" defer></script>
@@ -24,6 +25,7 @@
   <div class="layout">
     <aside class="sidebar">
       <nav aria-label="Lesson chapters">
+        <a href="#overview">Overview · From DNA to SNP data</a>
         <details open><summary>1. Population divergence</summary>
           <a href="#measure">Sketch the metrics</a>
           <a href="#simulate">Simulate the split</a>
@@ -53,33 +55,64 @@
       </div>
     </aside>
     <main>
-      <section id="measure" class="stage">
+      <section id="overview" class="stage">
+        <p class="eyebrow">Practical overview</p>
+        <h1>From DNA to SNP data</h1>
+        <h2>One position, two alleles</h2>
+        <figure class="snp-sequence-figure">
+          <div class="snp-sequence-diagram" role="img" aria-label="Two DNA sequences that differ at one position: AGCTGA and AGTTGA">
+            <span>Copy 1</span><code>AG<mark>C</mark>TGA</code>
+            <span>Copy 2</span><code>AG<mark>T</mark>TGA</code>
+          </div>
+          <figcaption>A SNP is a single position where DNA can differ among individuals. A tree with these two copies has genotype C/T at this SNP.</figcaption>
+        </figure>
+
+        <h2>One chip, many SNPs</h2>
+        <p>A chip has a grid of probe spots with known addresses. Each probe is a short DNA sequence fixed to the chip. This demonstration shows <strong>48 SNP positions</strong>, each with a pair of spots, one for each allele. We zoom in on one C/T SNP.</p>
+        <div class="lab chip-lab" id="chip-demo">
+          <div class="chip-showcase">
+            <figure>
+              <div id="chip-array" class="chip-array" role="img" aria-label="Schematic array with 48 pairs of probe spots. The outlined pair is enlarged to show how it works."></div>
+              <figcaption>Each outlined group of two spots represents a SNP. The gold border marks the pair shown in detail.</figcaption>
+            </figure>
+            <div class="chip-probe-zoom">
+              <h3>Zoom in on one SNP</h3>
+              <div class="controls">
+                <label>DNA from this tree<select id="chip-genotype">
+                  <option value="CC">C/C</option><option value="CT" selected>C/T</option><option value="TT">T/T</option>
+                </select></label>
+                <label class="inline-option"><input id="chip-scanner" type="checkbox"> Turn scanner on</label>
+              </div>
+              <div class="chip-probe-pair">
+                <div class="chip-probe-card" id="chip-probe-c">
+                  <strong>C probe spot</strong>
+                  <span class="probe-light" aria-hidden="true"></span>
+                  <div class="probe-dna" data-probe-dna></div>
+                  <p data-probe-status></p>
+                </div>
+                <div class="chip-probe-card" id="chip-probe-t">
+                  <strong>T probe spot</strong>
+                  <span class="probe-light" aria-hidden="true"></span>
+                  <div class="probe-dna" data-probe-dna></div>
+                  <p data-probe-status></p>
+                </div>
+              </div>
+              <p id="chip-call" class="note" role="status"></p>
+            </div>
+          </div>
+        </div>
+        <ol>
+          <li><strong>Bind.</strong> Matching DNA sticks to the probe by complementary base pairing. In this simplified example, the C and T probes differ at the base that pairs with the SNP.</li>
+          <li><strong>Scan.</strong> The scanner excites the fluorescent label on bound DNA. A spot with bound DNA gives a signal. A spot without bound DNA stays dark.</li>
+          <li><strong>Call the genotype.</strong> The software compares the two signals. In this example, a signal at one spot supports two copies of that allele. Signals at both spots support one copy of each. The result is one genotype per SNP per tree.</li>
+        </ol>
+        <p class="note">This is an illustrated allele-specific hybridization assay. <a href="https://www.ncbi.nlm.nih.gov/probe/docs/techsso/">NCBI · Sequence-specific probes</a></p>
+        <footer><a class="button primary" href="#measure">Sketch the differentiation metrics →</a></footer>
+      </section>
+
+      <section id="measure" class="stage" hidden>
         <p class="eyebrow">00–12 min · Draw the inputs before simulating</p>
         <h1>Sketch the differentiation metrics</h1>
-        <div class="snp-intro">
-          <figure>
-            <h2>One position, two alleles</h2>
-            <div class="snp-sequence-diagram" role="img" aria-label="Two DNA sequences that differ at one position: AGCTGA and AGTTGA">
-              <span>Copy 1</span><code>AG<mark>C</mark>TGA</code>
-              <span>Copy 2</span><code>AG<mark>T</mark>TGA</code>
-            </div>
-            <figcaption>A SNP is a position in DNA where individuals can carry different bases. A tree with these two copies has genotype C/T at this SNP.</figcaption>
-          </figure>
-          <figure>
-            <h2>One chip, many SNPs</h2>
-            <div class="snp-chip-diagram" role="img" aria-label="Two chip probe spots under a scanner. The spot with bound, fluorescently labeled DNA glows. The spot with no matching DNA bound stays dark.">
-              <div class="snp-chip-example">
-                <div class="snp-chip snp-chip-lit"><span></span></div>
-                <strong>DNA bound</strong><small>Spot lights up</small>
-              </div>
-              <div class="snp-chip-example">
-                <div class="snp-chip snp-chip-dark"><span></span></div>
-                <strong>No DNA bound</strong><small>Spot stays dark</small>
-              </div>
-            </div>
-            <figcaption>Matching, fluorescently labeled DNA binds to a probe. Under the scanner, a spot with bound DNA gives a signal. Software compares signals for the two alleles to call C/C, C/T or T/T.</figcaption>
-          </figure>
-        </div>
         <p>The microsatellite practical used 1 − Hₛ/Hₜ at one locus. This familiar Fₛₜ formula is Nei’s Gₛₜ. The simulator applies it to diversity averaged across loci. Here you can compare it with the other measures before running the full simulation.</p>
         <h2 class="metric-heading">Differentiation measures</h2>
         <p>Let <strong>p<sub>a</sub></strong> and <strong>p<sub>b</sub></strong> be the alternate-allele frequencies in the two populations. Their mean is p̄ = (p<sub>a</sub> + p<sub>b</sub>)/2. The sketch uses three probabilities of drawing different alleles.</p>
@@ -159,7 +192,7 @@
             <p id="sketch-challenge-feedback" role="status"></p>
           </div>
         </div>
-        <footer><a class="button primary" href="#simulate">Open the simulator →</a></footer>
+        <footer><a href="#overview">← SNP chip overview</a><a class="button primary" href="#simulate">Open the simulator →</a></footer>
       </section>
 
       <section id="simulate" class="stage" hidden>
@@ -629,7 +662,6 @@ legend("topright", levels(group), col = colors, pch = 19)</code></pre>
           <p id="breeding-scan-status" class="note" role="status"></p>
           <div id="breeding-results" hidden>
             <canvas id="breeding-manhattan" role="img" aria-label="Marker association scores along three chromosomes"></canvas>
-            <div id="breeding-hits"></div>
             <p id="breeding-truth" class="note" hidden></p>
             <h3>3. Inspect a marker from your scan</h3>
             <p>Click a point on the genome plot, or choose its position below. Each dot is one offspring. The boxes summarize the middle half of observed values for 0, 1 or 2 alternate copies. The line inside each box marks the median. Whiskers extend to observations within 1.5 box widths of the quartiles. The solid gold line shows the scan’s fitted mean trait for each dosage.</p>

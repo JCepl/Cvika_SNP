@@ -202,7 +202,6 @@ input[type="range"] { accent-color: var(--accent); padding-inline: 0; }
 .qtl-bar { display: grid; grid-template-columns: 1ch 1fr 7ch; gap: .25rem; align-items: center; margin: .1rem 0; }
 .qtl-bar meter { width: 100%; }
 .qtl-bar span { text-align: right; }
-.association-meter { display: block; width: 100%; }
 #migration-plot { height: 260px; }
 
 #split-qtl-plot { height: 245px; }
@@ -237,19 +236,9 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 
 .split-experiment-form { padding: 0; }
 
-.snp-intro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; margin: 1rem 0 1.25rem; }
-.snp-intro figure { margin: 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .55rem; background: #f5f8f3; }
-.snp-intro h2 { margin: 0 0 .45rem; font-size: 1.1rem; }
 .snp-sequence-diagram { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .3rem .6rem; min-height: 5rem; }
 .snp-sequence-diagram code { letter-spacing: .22em; font-size: 1.05rem; }
 .snp-sequence-diagram mark { background: #f3d996; color: #3c311b; padding: .15em; border-radius: .15rem; }
-.snp-chip-diagram { display: flex; align-items: start; gap: .9rem; min-height: 5rem; }
-.snp-chip { display: grid; place-items: center; width: 5rem; height: 4.65rem; border: .3rem solid #65746b; border-radius: .35rem; background: #233d35; }
-.snp-chip span { width: 3.35rem; height: 3.15rem; background: radial-gradient(circle, #efc66d 2px, transparent 2.5px) 0 0 / 8px 8px, #365b4b; border: 1px solid #9db9a2; }
-.snp-chip-example { display: grid; justify-items: center; gap: .15rem; text-align: center; font-size: .82rem; }
-.snp-chip-example small { display: block; }
-.snp-chip-lit span { background: radial-gradient(circle at center, #fff4ad 0 11%, #f5cb4e 12% 20%, #5f6532 30%, #284236 46%); }
-.snp-chip-dark span { background: radial-gradient(circle at center, #41574e 0 20%, #284236 25%); }
 #split-experiment-map { height: 245px; }
 #split-experiment-map { cursor: crosshair; touch-action: none; }
 
@@ -263,3 +252,22 @@ textarea.blast-sequence { display: block; width: 100%; max-width: 39rem; font-fa
 .breeding-chromosome-key span:nth-child(2) { color: #146956; }
 .split-bridge-check { background: #edf4ed; padding: .55rem .8rem; margin: .6rem 0; border-radius: .4rem; }
 .split-bridge-check h4, .split-bridge-check p { margin: .2rem 0; }
+
+.snp-sequence-figure { max-width: 22rem; margin: .75rem 0 1.15rem; }
+.chip-lab { padding: .8rem 1rem; }
+.chip-showcase { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; align-items: start; }
+.chip-showcase figure { margin: 0; }
+.chip-array { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .22rem; border: .4rem solid #65746b; padding: .55rem; background: #20362e; border-radius: .55rem; }
+.chip-array-pair { display: flex; justify-content: center; gap: .13rem; padding: .3rem .1rem; border: 1px solid #51685b; border-radius: .2rem; }
+.chip-array-pair i, .probe-light { display: block; width: .43rem; aspect-ratio: 1; background: #4a6055; border-radius: 50%; }
+.chip-array-focus { border-color: #efc66d; }
+.scanner-on .chip-array-pair .has-match, .scanner-on .chip-probe-card.has-match .probe-light { background: #ffe083; box-shadow: 0 0 .45rem #f7bc4c; }
+.chip-probe-zoom h3 { margin-top: 0; }
+.chip-probe-zoom .controls { margin: .35rem 0 .55rem; }
+.chip-probe-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.chip-probe-card { display: grid; justify-items: center; gap: .35rem; padding: .45rem .3rem; background: #edf4ef; border-radius: .4rem; text-align: center; }
+.chip-probe-card .probe-light { width: .92rem; }
+.chip-probe-card p { margin: 0; font-size: .75rem; }
+.probe-dna { display: grid; align-items: center; min-height: 3.3rem; font-family: ui-monospace, monospace; font-size: .8rem; }
+.probe-dna code, .probe-dna span { letter-spacing: .12em; }
+.probe-dna mark { background: #f3d996; }

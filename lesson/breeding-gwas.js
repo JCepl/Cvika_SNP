@@ -261,7 +261,6 @@ function drawBreedingScan() {
   ctx.fillStyle = "#294740";
   ctx.textAlign = "center";
   ctx.fillText("Simulated genetic position", (left + right) / 2, height - 6);
-  $("#breeding-hits").innerHTML = associationCards(results, breedingUnit() + " per allele", new Set(), cutoff);
   const truth = $("#breeding-truth");
   truth.hidden = !reveal;
   truth.textContent = trait === "height"
